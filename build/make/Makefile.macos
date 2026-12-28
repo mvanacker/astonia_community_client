@@ -103,7 +103,7 @@ LAUNCHER_SRC := build/tools/macos_launcher.c
 LAUNCHER_BIN := bin/astonia_launcher
 
 OBJS	=		src/gui/gui_core.o src/gui/gui_input.o src/gui/gui_display.o src/gui/gui_inventory.o src/gui/gui_buttons.o src/gui/gui_map.o\
-			src/client/client.o src/client/protocol.o src/client/ext.o src/client/skill.o\
+			src/client/client.o src/client/protocol.o src/client/ext.o src/client/areachange.o src/client/skill.o\
 			src/game/game_core.o src/game/game_effects.o src/game/game_lighting.o src/game/game_display.o\
 			src/game/render.o src/game/font.o src/game/main.o src/game/sprite.o src/game/sprite_config.o\
 			src/game/memory.o src/game/version.o\
@@ -147,6 +147,7 @@ bin/convert:	src/helper/convert.c
 src/client/client.o:	src/client/client.c src/astonia.h src/client/client.h src/client/client_private.h src/sdl/sdl.h
 src/client/protocol.o: src/client/protocol.c src/astonia.h src/client/client.h src/client/client_private.h src/gui/gui.h src/modder/modder.h src/client/protocol.h
 src/client/ext.o: src/client/ext.c src/client/ext.h src/astonia.h src/client/client.h src/client/client_private.h src/gui/gui.h src/modder/modder.h src/client/protocol.h
+src/client/areachange.o: src/client/areachange.c src/client/areachange.h
 
 src/client/skill.o:	src/client/skill.c src/astonia.h src/game/game.h src/game/game_private.h src/client/client.h
 

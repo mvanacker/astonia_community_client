@@ -2615,3 +2615,52 @@ void sdl_ring_alpha(int cx, int cy, int inner_radius, int outer_radius, int star
 	int y2 = cy + (int)((double)outer_radius * sin_a);
 	SDL_RenderLine(sdlren, (float)x1, (float)y1, (float)x2, (float)y2);
 }
+
+// ============================================================================
+// Screen picture for smooth area transitions (client/areachange.h)
+// ============================================================================
+
+static SDL_Texture *snapshot_tex = NULL;
+
+void sdl_snapshot_free(void)
+{
+	if (snapshot_tex) {
+		SDL_DestroyTexture(snapshot_tex);
+		snapshot_tex = NULL;
+	}
+}
+
+// Copy what has been drawn this frame (before it is shown) into a texture.
+int sdl_snapshot_take(void)
+{
+	SDL_Surface *surface;
+
+	sdl_snapshot_free();
+
+	if (current_render_target >= 0) {
+		return 0;
+	}
+	surface = SDL_RenderReadPixels(sdlren, NULL);
+	if (!surface) {
+		warn("screen snapshot failed: %s", SDL_GetError());
+		return 0;
+	}
+	snapshot_tex = SDL_CreateTextureFromSurface(sdlren, surface);
+	SDL_DestroySurface(surface);
+	if (!snapshot_tex) {
+		warn("screen snapshot texture failed: %s", SDL_GetError());
+		return 0;
+	}
+	SDL_SetTextureBlendMode(snapshot_tex, SDL_BLENDMODE_BLEND);
+	return 1;
+}
+
+// Draw the picture over the whole screen, alpha 0 (invisible) to 255 (opaque).
+void sdl_snapshot_draw(int alpha)
+{
+	if (!snapshot_tex || alpha <= 0) {
+		return;
+	}
+	SDL_SetTextureAlphaMod(snapshot_tex, (Uint8)(alpha > 255 ? 255 : alpha));
+	SDL_RenderTexture(sdlren, snapshot_tex, NULL, NULL);
+}

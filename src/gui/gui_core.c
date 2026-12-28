@@ -17,6 +17,7 @@
 #include "game/game.h"
 #include "sdl/sdl.h"
 #include "modder/modder.h"
+#include "client/areachange.h"
 
 // Forward declarations for functions used by gui_insert
 void cmd_add_text(const char *buf, int typ);
@@ -308,6 +309,32 @@ void set_v35_keytab(void)
 	max_special = max_v35_special;
 }
 
+// Smooth area transitions (client/areachange.h): take a picture of the old
+// area's last frame when SV_SERVER arrives, draw it over the game until the
+// new area is ready, then fade it out.
+static void areachange_frame(void)
+{
+	uint64_t now = SDL_GetTicks();
+	int phase;
+
+	if (area_change.phase != AC_IDLE && (sockstate < 0 || kicked_out)) {
+		areachange_cancel(&area_change); // refused or failed: show what the client shows today
+	}
+	phase = areachange_update(&area_change, now);
+	if (area_change.snapshot) {
+		area_change.snapshot = 0;
+		if (phase != AC_WAIT || !sdl_snapshot_take()) {
+			areachange_cancel(&area_change);
+			phase = AC_IDLE;
+		}
+	}
+	if (phase == AC_IDLE) {
+		sdl_snapshot_free();
+		return;
+	}
+	sdl_snapshot_draw(areachange_alpha(&area_change, now));
+}
+
 static void flip_at(unsigned int t)
 {
 	Uint64 tnow;
@@ -372,7 +399,7 @@ int main_loop(void)
 				gui_last_tick_time = gui_last_tick;
 				do_tick();
 				ltick++;
-				if (sockstate == 4) {
+				if (sockstate == 4 && !areachange_blocks_input(&area_change)) {
 					context_wasd_tick();
 				}
 
@@ -406,6 +433,7 @@ int main_loop(void)
 				amod_frame();
 				display_mouseover();
 				minimap_update();
+				areachange_frame();
 			}
 
 			timediff = (int64_t)((unsigned int)nextframe - SDL_GetTicks());
