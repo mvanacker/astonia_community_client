@@ -22,4 +22,14 @@ int wasd_dir(int w, int a, int s, int d, int *dx, int *dy);
 int wasd_update(struct wasd_state *st, int w, int a, int s, int d, int ox, int oy, int *tx, int *ty);
 int wasd_fix_bindings(char *row0, char *row1, int nslots);
 
+// Holding the left mouse button on open ground keeps walking toward the
+// cursor (the click itself still walks on release, as before).
+#define HOLD_DELAY 6 // ticks the button must be held before walking starts (1/4 s)
+
+struct hold_state {
+	int ticks, sent, tx, ty, ox, oy, since;
+};
+
+int hold_update(struct hold_state *st, int held, int tx, int ty, int ox, int oy);
+
 #endif

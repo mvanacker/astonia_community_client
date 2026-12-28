@@ -114,4 +114,38 @@ TEST(test_bindings)
 	}
 }
 
-TEST_MAIN(test_directions(); test_orders(); test_bindings();)
+TEST(test_hold)
+{
+	struct hold_state st;
+	int i, sent = 0;
+
+	memset(&st, 0, sizeof(st));
+
+	// a click (held a few ticks) sends nothing extra: the release walks, as before
+	for (i = 0; i < HOLD_DELAY - 1; i++) {
+		ASSERT_EQ_INT(0, hold_update(&st, 1, 110, 100, 100, 100));
+	}
+	ASSERT_EQ_INT(0, hold_update(&st, 0, 110, 100, 100, 100));
+
+	// held long enough: walk toward the cursor
+	for (i = 0; i < HOLD_DELAY - 1; i++) {
+		hold_update(&st, 1, 110, 100, 100, 100);
+	}
+	ASSERT_EQ_INT(1, hold_update(&st, 1, 110, 100, 100, 100));
+	// same cursor, same spot: not every tick
+	ASSERT_EQ_INT(0, hold_update(&st, 1, 110, 100, 100, 100));
+	// cursor moved: follow it at once
+	ASSERT_EQ_INT(1, hold_update(&st, 1, 110, 104, 100, 100));
+	// character stepped: send again so the walk goes on
+	ASSERT_EQ_INT(1, hold_update(&st, 1, 110, 104, 101, 100));
+	// cursor on the character itself: nothing
+	ASSERT_EQ_INT(0, hold_update(&st, 1, 101, 100, 101, 100));
+
+	// stuck in place: repeated now and then
+	for (i = 0; i < 48; i++) {
+		sent += hold_update(&st, 1, 110, 104, 101, 100);
+	}
+	ASSERT_IN_RANGE(sent, 2, 5);
+}
+
+TEST_MAIN(test_directions(); test_orders(); test_bindings(); test_hold();)
