@@ -52,6 +52,7 @@ pub fn build(b: *std.Build) void {
         "src/gui/cmd.c",
         "src/gui/questlog.c",
         "src/gui/context.c",
+        "src/gui/wasd.c",
         "src/gui/hover.c",
         "src/gui/minimap.c",
 

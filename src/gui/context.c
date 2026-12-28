@@ -19,6 +19,7 @@
 #include "game/game.h"
 #include "sdl/sdl.h"
 #include "modder/modder.h"
+#include "gui/wasd.h"
 
 static int c_on = 0, c_x, c_y, d_y, ori_x, ori_y;
 static size_t csel = -1ull, isel = -1ull, msel = -1ull;
@@ -458,6 +459,10 @@ void context_keydown(SDL_Keycode key)
 		return;
 	}
 
+	if (context_wasd_key(key)) {
+		return;
+	}
+
 	// ignore key-down while over action bar
 	if (actsel != -1) {
 		return;
@@ -603,6 +608,9 @@ void context_keyup(SDL_Keycode key)
 	if (keyupblock) {
 		return;
 	}
+	if (context_wasd_key(key)) {
+		return;
+	}
 	if (key == '-') {
 		return;
 	}
@@ -720,6 +728,43 @@ void context_keyup(SDL_Keycode key)
 		break;
 	case 100 + ACTION_MAP:
 		minimap_toggle();
+		break;
+	}
+}
+
+// WASD movement: active in action-key mode while the chat line is closed and
+// no modifier is held (Ctrl/Alt/Shift + letter keep their old meaning).
+static int wasd_active(void)
+{
+	return (game_options & GO_ACTION) && !keymode && !vk_control && !vk_alt && !vk_shift;
+}
+
+// 1 if key is one of W, A, S, D and walks now, so it must not do anything else.
+int context_wasd_key(SDL_Keycode key)
+{
+	return (key == 'w' || key == 'a' || key == 's' || key == 'd') && wasd_active();
+}
+
+// Called once per tick: walk while W, A, S or D is held.
+void context_wasd_tick(void)
+{
+	static struct wasd_state st;
+	int w = 0, a = 0, s = 0, d = 0, tx, ty;
+
+	if (wasd_active()) {
+		const bool *k = SDL_GetKeyboardState(NULL);
+		w = k[SDL_GetScancodeFromKey('w', NULL)];
+		a = k[SDL_GetScancodeFromKey('a', NULL)];
+		s = k[SDL_GetScancodeFromKey('s', NULL)];
+		d = k[SDL_GetScancodeFromKey('d', NULL)];
+	}
+
+	switch (wasd_update(&st, w, a, s, d, originx, originy, &tx, &ty)) {
+	case WASD_MOVE:
+		cmd_move(tx, ty);
+		break;
+	case WASD_STOP:
+		cmd_stop();
 		break;
 	}
 }
