@@ -16,6 +16,7 @@
 #include "game/game_private.h"
 #include "gui/gui.h"
 #include "client/client.h"
+#include "client/intent.h"
 
 static int trans_x(int frx, int fry, int tox, int toy, int step, uint32_t start)
 {
@@ -1510,6 +1511,7 @@ void display_game(void)
 	display_game_spells();
 	display_game_spells2();
 	display_game_map(map);
+	intent_display();
 	display_game_names();
 	display_pents();
 	display_otext();
