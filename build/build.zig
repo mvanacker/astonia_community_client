@@ -9,7 +9,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     // Developer mode option - automatically enabled for Debug builds
-    const developer = b.option(bool, "developer", "Enable developer mode (default: true for Debug builds)") orelse (optimize == .Debug);
+    const developer = b.option(bool, "developer", "Enable developer mode (default: true for Debug builds)") orelse isMode(optimize, "debug");
     if (developer) {
         std.debug.print("Building with DEVELOPER mode enabled\n", .{});
     }
@@ -167,7 +167,7 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
-    if (optimize == .ReleaseFast) {
+    if (isMode(optimize, "releasefast")) {
         exe.root_module.strip = true;
     }
 
@@ -316,7 +316,7 @@ pub fn build(b: *std.Build) void {
         }),
         .version = .{ .major = 0, .minor = 0, .patch = 0 },
     });
-    if (optimize == .ReleaseFast) {
+    if (isMode(optimize, "releasefast")) {
         amod.root_module.strip = true;
     }
 
@@ -544,4 +544,18 @@ fn addSearchPathsForWindowsTarget(
         a.root_module.addIncludePath(.{ .cwd_relative = incl });
         a.root_module.addLibraryPath(.{ .cwd_relative = lib });
     }
+}
+
+// Compare build modes by name, so the file works both with Zig versions that
+// spell them .Debug/.ReleaseFast and with newer ones that renamed the tags.
+fn isMode(optimize: anytype, comptime want: []const u8) bool {
+    var buf: [32]u8 = undefined;
+    var n: usize = 0;
+    for (@tagName(optimize)) |ch| {
+        if (ch == '_') continue;
+        if (n == buf.len) return false;
+        buf[n] = std.ascii.toLower(ch);
+        n += 1;
+    }
+    return std.mem.eql(u8, buf[0..n], want);
 }
