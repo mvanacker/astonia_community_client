@@ -60,8 +60,9 @@ TEST_HASH_DIAG = $(BIN_DIR)/test_hash_distribution
 TEST_RENDER_PRIMS = $(BIN_DIR)/test_render_primitives
 TEST_SPRITE_CONFIG = $(BIN_DIR)/test_sprite_config
 TEST_WASD = $(BIN_DIR)/test_wasd
+TEST_ACTIONBAR = $(BIN_DIR)/test_actionbar
 
-all: $(TEST_SERIALIZED) $(TEST_CONCURRENT) $(TEST_HASH_DIAG) $(TEST_RENDER_PRIMS) $(TEST_SPRITE_CONFIG) $(TEST_WASD)
+all: $(TEST_SERIALIZED) $(TEST_CONCURRENT) $(TEST_HASH_DIAG) $(TEST_RENDER_PRIMS) $(TEST_SPRITE_CONFIG) $(TEST_WASD) $(TEST_ACTIONBAR)
 test: run
 
 $(TEST_SERIALIZED): test_texture_cache.c $(ALL_SRCS)
@@ -94,6 +95,14 @@ $(TEST_WASD): test_wasd.c ../src/gui/wasd.c
 
 test_wasd: $(TEST_WASD)
 	cd .. && ./bin/test_wasd
+
+# Action bar model (no SDL)
+$(TEST_ACTIONBAR): test_actionbar.c ../src/gui/actionbar.c
+	@mkdir -p $(BIN_DIR)
+	$(CC) -O2 -g -Wall -Wextra -Wpedantic -I../src $^ -o $@
+
+test_actionbar: $(TEST_ACTIONBAR)
+	cd .. && ./bin/test_actionbar
 
 # Run serialized tests (single-threaded cache tests)
 test_serialized: $(TEST_SERIALIZED)
@@ -136,7 +145,7 @@ test_sprite_config: $(TEST_SPRITE_CONFIG)
 	cd .. && ./bin/test_sprite_config
 
 # Run all tests in sequence
-run: test_serialized test_concurrent test_hash_diag test_render_prims test_sprite_config test_wasd
+run: test_serialized test_concurrent test_hash_diag test_render_prims test_sprite_config test_wasd test_actionbar
 	@echo ""
 	@echo "==============================================="
 	@echo "All tests passed!"

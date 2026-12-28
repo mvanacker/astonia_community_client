@@ -28,6 +28,7 @@
 #include "game/sprite_config.h"
 #include "sdl/sdl.h"
 #include "gui/gui.h"
+#include "gui/actionbar.h"
 #include "client/client.h"
 #include "modder/modder.h"
 
@@ -486,6 +487,12 @@ void save_options(void)
 	}
 	fwrite(&action_enabled, sizeof(action_enabled), 1, fp);
 	fwrite(&gear_lock, sizeof(gear_lock), 1, fp);
+	{
+		unsigned char bar[BAR_SAVE_SIZE];
+
+		actionbar_save(bar);
+		fwrite(bar, sizeof(bar), 1, fp);
+	}
 	fclose(fp);
 }
 
@@ -521,6 +528,12 @@ void load_options(void)
 	}
 	fread(&action_enabled, sizeof(action_enabled), 1, fp);
 	fread(&gear_lock, sizeof(gear_lock), 1, fp);
+	{
+		unsigned char bar[BAR_SAVE_SIZE];
+		size_t len = fread(bar, 1, sizeof(bar), fp);
+
+		actionbar_load(bar, len); // older files have no bar: keep the defaults
+	}
 	fclose(fp);
 
 	actions_loaded();

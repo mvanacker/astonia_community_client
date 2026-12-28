@@ -12,6 +12,7 @@
 #include "astonia.h"
 #include "gui/gui.h"
 #include "gui/gui_private.h"
+#include "gui/actionbar.h"
 #include "client/client.h"
 #include "game/game.h"
 #include "sdl/sdl.h"
@@ -442,10 +443,10 @@ static void detect_hover_target(void)
 	if (butsel == -1 && context_key_enabled()) {
 		butsel = get_near_button(mousex, mousey);
 		if (context_action_enabled()) {
-			if (butsel >= BUT_ACT_BEG && butsel <= BUT_ACT_END && has_action_skill(butsel - BUT_ACT_BEG)) {
+			if (butsel >= BUT_ACT_BEG && butsel <= BUT_ACT_END && actionbar_button_shown(butsel - BUT_ACT_BEG) != -1) {
 				actsel = butsel - BUT_ACT_BEG;
 			}
-			if (butsel == BUT_ACT_LCK || butsel == BUT_ACT_OPN)
+			if (butsel == BUT_ACT_OPN)
 				;
 			else {
 				butsel = -1;
@@ -876,9 +877,6 @@ void exec_cmd(int cmd, int a)
 		return;
 	case CMD_ACTION_CANCEL:
 		return; // action gets cancelled on top
-	case CMD_ACTION_LOCK:
-		display_action_lock();
-		return;
 	case CMD_ACTION_OPEN:
 		display_action_open();
 		return;
@@ -929,50 +927,10 @@ void help_drag(void)
 	mousedx = mousedy = 0;
 }
 
+// A click on the action bar opens the list of skills to put on that slot.
 void cmd_action(void)
 {
-	// nag the player to click the lock again
-	if (!act_lck) {
-		addline("Please disable key-binding mode (the padlock to the left)!");
-	}
-
-	switch (actsel) {
-	case ACTION_ATTACK:
-	case ACTION_FIREBALL:
-	case ACTION_LBALL:
-	case ACTION_TAKEGIVE:
-	case ACTION_LOOK:
-		action_ovr = actsel;
-		break;
-
-	case ACTION_FLASH:
-		cmd_some_spell(CL_FLASH, 0, 0, map[plrmn].cn);
-		break;
-	case ACTION_FREEZE:
-		cmd_some_spell(CL_FREEZE, 0, 0, map[plrmn].cn);
-		break;
-	case ACTION_SHIELD:
-		cmd_some_spell(CL_MAGICSHIELD, 0, 0, map[plrmn].cn);
-		break;
-	case ACTION_BLESS:
-		cmd_some_spell(CL_BLESS, 0, 0, map[plrmn].cn);
-		break;
-	case ACTION_HEAL:
-		cmd_some_spell(CL_HEAL, 0, 0, map[plrmn].cn);
-		break;
-	case ACTION_WARCRY:
-		cmd_some_spell(CL_WARCRY, 0, 0, map[plrmn].cn);
-		break;
-	case ACTION_PULSE:
-		cmd_some_spell(CL_PULSE, 0, 0, map[plrmn].cn);
-		break;
-	case ACTION_FIRERING:
-		cmd_some_spell(CL_FIREBALL, 0, 0, map[plrmn].cn);
-		break;
-	case ACTION_MAP:
-		minimap_toggle();
-		break;
-	}
+	actionbar_open_picker(actsel);
 }
 
 // Helper functions for set_cmd_states
@@ -1198,9 +1156,6 @@ void handle_special_buttons_logic(void)
 			lcmd = CMD_NOLOOK;
 		}
 
-		if (butsel == BUT_ACT_LCK) {
-			lcmd = CMD_ACTION_LOCK;
-		}
 		if (butsel == BUT_ACT_OPN) {
 			lcmd = CMD_ACTION_OPEN;
 		}

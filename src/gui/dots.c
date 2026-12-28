@@ -15,6 +15,7 @@
 #include "astonia.h"
 #include "gui/gui.h"
 #include "gui/gui_private.h"
+#include "gui/actionbar.h"
 
 extern int __textdisplay_sy;
 
@@ -189,7 +190,7 @@ void init_dots(void)
 	set_dot(DOT_COL, 340, 210, 0);
 
 	// action bar
-	set_dot(DOT_ACT, XRES - MAXACTIONSLOT * 40 - (XRES - MAXACTIONSLOT * 40) / 2, doty(DOT_BOT) - 12, 0);
+	set_dot(DOT_ACT, (XRES - (BAR_SHOWN + 1) * 40) / 2, doty(DOT_BOT) - 12, 0);
 
 	// tutor window
 	dots_update();
@@ -214,13 +215,15 @@ void init_dots(void)
 	for (i = 0; i < 16; i++) {
 		set_but(BUT_SKL_BEG + i, dot[DOT_SKL].x, dot[DOT_SKL].y + i * LINEHEIGHT, 10, 0);
 	}
+	// action bar: Q E R F, a gap, then the three mouse buttons (actionbar.h)
 	for (i = 0; i < MAXACTIONSLOT; i++) {
-		set_but(BUT_ACT_BEG + i, dot[DOT_ACT].x + i * 40, dot[DOT_ACT].y, 18, 0);
+		set_but(BUT_ACT_BEG + i, dot[DOT_ACT].x + i * 40, dot[DOT_ACT].y, 18,
+		    actionbar_button_shown(i) == -1 ? BUTF_NOHIT : 0);
 	}
 
 	set_but(BUT_WEA_LCK, dot[DOT_WEA].x + 12 * FDX - 12, dot[DOT_WEA].y + 4, 18, !stop ? 0 : BUTF_TOPOFF);
-	set_but(BUT_ACT_LCK, dot[DOT_ACT].x - 40, dot[DOT_ACT].y, 18, 0);
-	set_but(BUT_ACT_OPN, dot[DOT_ACT].x + MAXACTIONSLOT * 40, dot[DOT_ACT].y, 18, 0);
+	set_but(BUT_ACT_LCK, dot[DOT_ACT].x - 40, dot[DOT_ACT].y, 18, BUTF_NOHIT);
+	set_but(BUT_ACT_OPN, dot[DOT_ACT].x + (BAR_SHOWN + 1) * 40, dot[DOT_ACT].y, 18, 0);
 
 	set_but(BUT_SCL_UP, dot[DOT_SCL].x + 0, dot[DOT_SCU].y + 0, 30, 0);
 	set_but(BUT_SCL_TR, dot[DOT_SCL].x + 0, dot[DOT_SCU].y + 10, 40, BUTF_CAPTURE | BUTF_MOVEEXEC);

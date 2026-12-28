@@ -15,6 +15,7 @@
 #include "astonia.h"
 #include "gui/gui.h"
 #include "gui/gui_private.h"
+#include "gui/actionbar.h"
 #include "client/client.h"
 #include "game/game.h"
 #include "sdl/sdl.h"
@@ -28,8 +29,14 @@ void gui_sdl_keyproc(SDL_Keycode wparam)
 		return;
 	}
 
+	if (context_bar_key(wparam)) { // Q E R F with or without Shift/Alt
+		context_keydown(wparam);
+		return;
+	}
+
 	switch (wparam) {
 	case SDLK_ESCAPE:
+		actionbar_close();
 		cmd_stop();
 		context_stop();
 		show_look = 0;
@@ -333,6 +340,9 @@ void gui_sdl_mouseproc(float x, float y, int what)
 		if (amod_mouse_click(mousex, mousey, what)) {
 			break;
 		}
+		if (actionbar_mouse(what)) {
+			break;
+		}
 
 		if (butsel != -1 && capbut == -1 && (but[butsel].flags & BUTF_CAPTURE)) {
 			amod_mouse_capture(1);
@@ -350,6 +360,9 @@ void gui_sdl_mouseproc(float x, float y, int what)
 		shift_override = 0;
 		control_override = 0;
 		mdown = 0;
+		if (butsel == -1 && context_mouse_action(BAR_MOUSE_MIDDLE)) {
+			break;
+		}
 		if ((game_options & GO_WHEEL) && special_tab[vk_special].spell) {
 			if (special_tab[vk_special].target == TGT_MAP) {
 				exec_cmd(CMD_MAP_CAST_K, special_tab[vk_special].spell);
@@ -368,6 +381,12 @@ void gui_sdl_mouseproc(float x, float y, int what)
 			break;
 		}
 		if (context_click(mousex, mousey)) {
+			break;
+		}
+		if (actionbar_mouse(SDL_MOUM_LUP)) {
+			break;
+		}
+		if (what == SDL_MOUM_LUP && butsel == -1 && capbut == -1 && context_mouse_action(BAR_MOUSE_LEFT)) {
 			break;
 		}
 
@@ -395,12 +414,22 @@ void gui_sdl_mouseproc(float x, float y, int what)
 		if (amod_mouse_click(mousex, mousey, what)) {
 			break;
 		}
+		if (actionbar_mouse(what)) {
+			break;
+		}
 		context_stop();
 		break;
 
 	case SDL_MOUM_RUP:
 		vk_rbut = 0;
 		if (amod_mouse_click(mousex, mousey, what)) {
+			break;
+		}
+		if (actionbar_mouse(what)) {
+			break;
+		}
+		if (butsel == -1 && context_mouse_action(BAR_MOUSE_RIGHT)) {
+			context_stop();
 			break;
 		}
 		if (rcmd == CMD_MAP_LOOK && context_open(mousex, mousey)) {

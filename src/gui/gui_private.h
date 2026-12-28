@@ -341,7 +341,6 @@ extern unsigned short show_color_c[];
 extern int show_cx;
 extern char hitsel[];
 extern int hittype;
-extern int act_lck;
 
 // ============================================================================
 // Shared variables from gui_core.c
@@ -510,6 +509,9 @@ int context_key(int key);
 void context_keydown(SDL_Keycode key);
 void context_keyup(SDL_Keycode key);
 int context_wasd_key(SDL_Keycode key);
+int context_bar_key(SDL_Keycode key);
+int context_do_action(int code);
+int context_mouse_action(int button);
 void context_wasd_tick(void);
 int context_key_set(int onoff);
 int context_key_isset(void);
@@ -528,10 +530,7 @@ DLL_EXPORT extern char hover_level_text[];
 DLL_EXPORT extern char hover_rank_text[];
 DLL_EXPORT extern char hover_time_text[];
 
-int action_key2slot(SDL_Keycode key);
-SDL_Keycode action_slot2key(int slot);
 int16_t has_action_skill(int i);
-void action_set_key(int slot, SDL_Keycode key);
 void context_action_enable(int onoff);
 
 void minimap_init(void);
@@ -541,7 +540,6 @@ void display_minimap(void);
 void minimap_update(void);
 void minimap_display_hover(int x, int y);
 void dots_update(void);
-void display_action_lock(void);
 void display_action_open(void);
 void display_wear_lock(void);
 DLL_EXPORT void cmd_add_text(const char *buf, int typ);
