@@ -38,8 +38,12 @@ make
 To run `bin/moac.exe` outside of the MSYS2 shell, copy the required DLLs into `bin/`:
 
 ```bash
-cp /clang64/bin/{zlib1,libpng16-16,libzip,libbz2-1,liblzma-5,libzstd,dwarfstack,SDL3,SDL3_mixer,libmimalloc,libc++}.dll bin/
+cp /clang64/bin/{zlib1,libz-1,libpng16-16,libzip,libbz2-1,liblzma-5,libzstd,dwarfstack,SDL3,SDL3_mixer,libmimalloc,libc++}.dll bin/
 ```
+
+Newer MSYS2 ships zlib as `libz-1.dll`; without it the client exits at once with no message.
+
+To play against a 3.5 server (such as a local Docker one), pass `-v 35`, e.g. `bin/moac.exe -u Name -p password -d 127.0.0.1 -v 35`. Without it the client tries the v3 port 5556 and shows "not connected".
 
 ### Linux
 
