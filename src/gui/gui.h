@@ -74,6 +74,7 @@ void hover_capture_tick(void);
 void hover_invalidate_inv(int slot);
 void hover_invalidate_inv_delayed(int slot);
 void hover_invalidate_con(int slot);
+void hover_itemimpact_receive(const unsigned char *data, size_t len);
 
 extern int (*do_display_random)(void);
 DLL_EXPORT int _do_display_random(void);

@@ -56,6 +56,7 @@ pub fn build(b: *std.Build) void {
         "src/gui/actionbar.c",
         "src/gui/hitchance.c",
         "src/gui/hitchance_display.c",
+        "src/gui/itemimpact.c",
         "src/gui/hover.c",
         "src/gui/minimap.c",
 
