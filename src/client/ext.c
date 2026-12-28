@@ -12,6 +12,7 @@
 #include "client/protocol.h"
 #include "client/ext.h"
 #include "client/intent.h"
+#include "client/preconnect.h"
 #include "gui/hitchance.h"
 #include "gui/gui.h"
 
@@ -39,7 +40,9 @@ void ext_process(const unsigned char *buf)
 	case EXT_SV_ITEMIMPACT:
 		hover_itemimpact_receive(data, len);
 		break;
-	// case EXT_SV_AREA: ...
+	case EXT_SV_AREA:
+		preconnect_ext(data, len);
+		break;
 	default:
 		break; // unknown sub-code: skipped by its length, a newer server may know more
 	}

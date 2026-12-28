@@ -69,7 +69,9 @@ TEST_ITEMIMPACT = $(BIN_DIR)/test_itemimpact
 
 TEST_AREACHANGE = $(BIN_DIR)/test_areachange
 
-all: $(TEST_SERIALIZED) $(TEST_CONCURRENT) $(TEST_HASH_DIAG) $(TEST_RENDER_PRIMS) $(TEST_SPRITE_CONFIG) $(TEST_WASD) $(TEST_ACTIONBAR) $(TEST_INTENT) $(TEST_HITCHANCE) $(TEST_ITEMIMPACT) $(TEST_AREACHANGE)
+TEST_PRECONNECT = $(BIN_DIR)/test_preconnect
+
+all: $(TEST_SERIALIZED) $(TEST_CONCURRENT) $(TEST_HASH_DIAG) $(TEST_RENDER_PRIMS) $(TEST_SPRITE_CONFIG) $(TEST_WASD) $(TEST_ACTIONBAR) $(TEST_INTENT) $(TEST_HITCHANCE) $(TEST_ITEMIMPACT) $(TEST_AREACHANGE) $(TEST_PRECONNECT)
 test: run
 
 $(TEST_SERIALIZED): test_texture_cache.c $(ALL_SRCS)
@@ -143,6 +145,14 @@ $(TEST_AREACHANGE): test_areachange.c ../src/client/areachange.c
 test_areachange: $(TEST_AREACHANGE)
 	cd .. && ./bin/test_areachange
 
+# Area pre-connect: messages, view stream, take-over decision (no SDL)
+$(TEST_PRECONNECT): test_preconnect.c ../src/client/preconnect_view.c
+	@mkdir -p $(BIN_DIR)
+	$(CC) -O2 -g -Wall -Wextra -Wpedantic -I../src $^ -o $@
+
+test_preconnect: $(TEST_PRECONNECT)
+	cd .. && ./bin/test_preconnect
+
 # Run serialized tests (single-threaded cache tests)
 test_serialized: $(TEST_SERIALIZED)
 	@echo ""
@@ -184,7 +194,7 @@ test_sprite_config: $(TEST_SPRITE_CONFIG)
 	cd .. && ./bin/test_sprite_config
 
 # Run all tests in sequence
-run: test_serialized test_concurrent test_hash_diag test_render_prims test_sprite_config test_wasd test_actionbar test_intent test_hitchance test_itemimpact test_areachange
+run: test_serialized test_concurrent test_hash_diag test_render_prims test_sprite_config test_wasd test_actionbar test_intent test_hitchance test_itemimpact test_areachange test_preconnect
 	@echo ""
 	@echo "==============================================="
 	@echo "All tests passed!"

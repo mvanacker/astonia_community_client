@@ -265,6 +265,7 @@ void list_mem(void);
 void display_game(void);
 
 void set_map_values(struct map *cmap, tick_t attick);
+void prefetch_game_map(struct map *cmap, tick_t attick); // Astonia 4 pre-connect (client/preconnect.c)
 void quest_select(int nr);
 void init_game(int mcx, int mcy);
 void exit_game(void);
