@@ -762,10 +762,29 @@ void context_wasd_tick(void)
 	switch (wasd_update(&st, w, a, s, d, originx, originy, &tx, &ty)) {
 	case WASD_MOVE:
 		cmd_move(tx, ty);
-		break;
+		return;
 	case WASD_STOP:
 		cmd_stop();
-		break;
+		return;
+	}
+	if (st.moving) {
+		return; // the keys are walking; the mouse waits
+	}
+
+	// hold-to-walk with the left mouse button over open ground
+	{
+		static struct hold_state hold;
+		int held = vk_lbut && lcmd == CMD_MAP_MOVE && mapsel != MAXMN;
+
+		if (held) {
+			tx = originx - (int)(MAPDX / 2U) + (int)(mapsel % MAPDX);
+			ty = originy - (int)(MAPDY / 2U) + (int)(mapsel / MAPDX);
+		} else {
+			tx = ty = 0;
+		}
+		if (hold_update(&hold, held, tx, ty, originx, originy)) {
+			cmd_move(tx, ty);
+		}
 	}
 }
 

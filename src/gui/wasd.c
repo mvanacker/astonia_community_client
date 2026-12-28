@@ -108,3 +108,35 @@ int wasd_fix_bindings(char *row0, char *row1, int nslots)
 	}
 	return changed;
 }
+
+// One tick of hold-to-walk. held: the left button is down over open ground
+// whose tile is (tx, ty); the character stands at (ox, oy). Returns 1 when a
+// walk to (tx, ty) should be sent now.
+int hold_update(struct hold_state *st, int held, int tx, int ty, int ox, int oy)
+{
+	if (!held) {
+		st->ticks = st->sent = 0;
+		return 0;
+	}
+
+	if (++st->ticks < HOLD_DELAY) {
+		return 0;
+	}
+
+	st->since++;
+	if (st->sent && tx == st->tx && ty == st->ty && ox == st->ox && oy == st->oy && st->since < WASD_REISSUE) {
+		return 0;
+	}
+	if (tx == ox && ty == oy) { // cursor on the character: nowhere to go
+		return 0;
+	}
+
+	st->sent = 1;
+	st->tx = tx;
+	st->ty = ty;
+	st->ox = ox;
+	st->oy = oy;
+	st->since = 0;
+
+	return 1;
+}
