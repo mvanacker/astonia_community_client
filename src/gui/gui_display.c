@@ -19,6 +19,7 @@
 #include "modder/modder.h"
 #include "lib/cjson/cJSON.h"
 #include "gui/hitchance.h"
+#include "game/model3d_game.h"
 
 void display_helpandquest(void)
 {
@@ -162,6 +163,7 @@ static void smoothcam_begin(void)
 
 	sc_active = 0;
 	sc_player = 0;
+	model3d_frac = 0.0;
 
 	if (!(game_options & GO_SMOOTHCAM) || frames_per_second <= TICKS || sockstate != 4) {
 		return;
@@ -188,6 +190,7 @@ static void smoothcam_begin(void)
 	} else if (frac > 1.0) {
 		frac = 1.0;
 	}
+	model3d_frac = frac;
 
 	cn = mapmn(MAPDX / 2, MAPDY / 2);
 

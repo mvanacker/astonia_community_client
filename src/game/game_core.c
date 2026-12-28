@@ -17,6 +17,7 @@
 #include "game/game_private.h"
 #include "gui/gui.h"
 #include "client/client.h"
+#include "game/model3d_game.h"
 
 // Sprite counters - shared with game_display.c
 int fsprite_cnt = 0, f2sprite_cnt = 0, gsprite_cnt = 0, g2sprite_cnt = 0, isprite_cnt = 0, csprite_cnt = 0;
@@ -205,6 +206,9 @@ void dl_play(void)
 			case DLC_PULSEBACK:
 				render_display_pulseback(
 				    dlsort[d]->call_x1, dlsort[d]->call_y1, dlsort[d]->call_x2, dlsort[d]->call_y2);
+				break;
+			case DLC_MODEL:
+				model3d_draw_dl(dlsort[d]);
 				break;
 			}
 		}

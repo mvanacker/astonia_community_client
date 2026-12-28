@@ -80,6 +80,8 @@ pub fn build(b: *std.Build) void {
         "src/game/memory.c",
         "src/game/sprite.c",
         "src/game/sprite_config.c",
+        "src/game/model3d.c",
+        "src/game/model3d_game.c",
 
         // MODDER core
         "src/modder/modder.c",
@@ -90,6 +92,7 @@ pub fn build(b: *std.Build) void {
         "src/sdl/sdl_image.c",
         "src/sdl/sdl_effects.c",
         "src/sdl/sdl_draw.c",
+        "src/sdl/sdl_model.c",
         "src/sdl/sound.c",
 
         // HELPERS
