@@ -277,7 +277,6 @@ static void load_sound_mappings(void)
 			}
 		}
 	}
-
 }
 
 /**

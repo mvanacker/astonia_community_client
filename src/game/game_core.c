@@ -111,7 +111,6 @@ int dl_qcmp(const void *ca, const void *cb)
 		DL **dv;
 	} ua, ub;
 
-
 	// qsort comparator: const void* points to array elements (DL*)
 	// Use union to safely cast away const (comparator doesn't modify data)
 	ua.cv = ca;
