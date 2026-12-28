@@ -38,7 +38,7 @@ RUN pacman -S --noconfirm --needed --ask=4 --overwrite="*" \
 
 # Zig pinned to a known version: Arch ships the newest Zig, whose build API
 # changes between releases broke build.zig (renamed enum tags).
-ARG ZIG_VERSION=0.15.2
+ARG ZIG_VERSION=0.16.0
 RUN curl -fsSL https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz | tar -xJ -C /opt \
     && ln -s /opt/zig-x86_64-linux-${ZIG_VERSION}/zig /usr/local/bin/zig
 

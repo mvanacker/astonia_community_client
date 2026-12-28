@@ -64,7 +64,7 @@ RUN cd /tmp && \
     rm -rf SDL_mixer-${SDL3_MIXER_VERSION} SDL_mixer-build
 
 # Zig pinned, as in Dockerfile.linux
-ARG ZIG_VERSION=0.15.2
+ARG ZIG_VERSION=0.16.0
 RUN curl -fsSL https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz | tar -xJ -C /opt \
     && ln -s /opt/zig-x86_64-linux-${ZIG_VERSION}/zig /usr/local/bin/zig
 
