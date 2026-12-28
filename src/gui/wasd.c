@@ -35,6 +35,24 @@ int wasd_dir(int w, int a, int s, int d, int *dx, int *dy)
 	return *dx || *dy;
 }
 
+// Map step for each walking direction 1-8 (the client's dir field; the screen
+// deltas are dirxadd/diryadd in game/sprite.c, map = ((x+y)/2, (y-x)/2)).
+static const int stepdx[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+static const int stepdy[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+
+// Tile the character will stand on once its current action ends: while it
+// walks (action 1) it still counts as standing on (ox, oy), the tile it is
+// leaving, so a new walk must start from the tile it is stepping onto.
+void wasd_step_end(int action, int duration, int dir, int ox, int oy, int *bx, int *by)
+{
+	*bx = ox;
+	*by = oy;
+	if (action == 1 && duration && dir >= 1 && dir <= 8) {
+		*bx += stepdx[dir - 1];
+		*by += stepdy[dir - 1];
+	}
+}
+
 // One tick: what to send for the held keys while the character stands at (ox, oy).
 int wasd_update(struct wasd_state *st, int w, int a, int s, int d, int ox, int oy, int *tx, int *ty)
 {
