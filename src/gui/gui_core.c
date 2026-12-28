@@ -372,6 +372,9 @@ int main_loop(void)
 				gui_last_tick_time = gui_last_tick;
 				do_tick();
 				ltick++;
+				if (sockstate == 4) {
+					context_wasd_tick();
+				}
 
 				if (sockstate == 4 && ltick % TICKS == 0) {
 					cl_ticker();

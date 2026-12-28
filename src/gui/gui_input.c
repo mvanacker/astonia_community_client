@@ -216,6 +216,9 @@ void gui_sdl_keyproc(SDL_Keycode wparam)
 	case 'y':
 	case 'z':
 	spellbindkey:
+		if (context_wasd_key(wparam)) {
+			return; // walks (context_wasd_tick)
+		}
 		if (!vk_item && !vk_char && !vk_spell) {
 			context_keydown(wparam);
 			return;

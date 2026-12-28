@@ -14,6 +14,7 @@
 #include "astonia.h"
 #include "gui/gui.h"
 #include "gui/gui_private.h"
+#include "gui/wasd.h"
 #include "game/game.h"
 #include "client/client.h"
 #include "modder/modder.h"
@@ -1138,8 +1139,9 @@ static char *v3_action_desc[MAXACTIONSLOT] = {"Attacks another character using y
 static int v3_action_skill[MAXACTIONSLOT] = {V3_PERCEPT, V3_FIREBALL, V3_FLASH, V3_FLASH, V3_FREEZE, V3_MAGICSHIELD,
     V3_BLESS, V3_HEAL, V3_WARCRY, V3_PULSE, V3_FIREBALL, V3_PERCEPT, -1, -1};
 
-char v35_action_row[2][MAXACTIONSLOT] = {{'a', 's', 'd', ' ', ' ', ' ', ' ', 'b', ' ', ' ', ' ', 'g', ' ', 'l'},
-    {' ', 'q', 'w', 'e', 'r', 't', 'z', 'u', 'i', 'o', 'p', ' ', 'm', ' '}};
+// Astonia 4: W, A, S and D walk (wasd.c), so Attack and the balls moved to F, C, V and X
+char v35_action_row[2][MAXACTIONSLOT] = {{'f', 'c', 'v', ' ', ' ', ' ', ' ', 'b', ' ', ' ', ' ', 'g', ' ', 'l'},
+    {' ', 'q', 'x', 'e', 'r', 't', 'z', 'u', 'i', 'o', 'p', ' ', 'm', ' '}};
 
 static char *v35_action_text[MAXACTIONSLOT] = {"Attack", "Fireball", "Lightning Ball", "Flash", "Freeze",
     "Magic Shield", "Bless", "Heal", "Warcry", "NOOP", "Firering", "Take/Use/Give/Drop", "Map", "Look"};
@@ -1185,6 +1187,10 @@ void actions_loaded(void)
 		if (action_row[1][i] < 'a' || action_row[1][i] > 'z') {
 			action_row[1][i] = '-';
 		}
+	}
+
+	if (sv_ver == 35) {
+		wasd_fix_bindings(action_row[0], action_row[1], MAXACTIONSLOT); // saved keys on W/A/S/D
 	}
 
 	action_row[0][ACTION_FLASH] = ' ';

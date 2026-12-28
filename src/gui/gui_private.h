@@ -509,6 +509,8 @@ int context_click(int mx, int my);
 int context_key(int key);
 void context_keydown(SDL_Keycode key);
 void context_keyup(SDL_Keycode key);
+int context_wasd_key(SDL_Keycode key);
+void context_wasd_tick(void);
 int context_key_set(int onoff);
 int context_key_isset(void);
 int context_key_isset(void);
