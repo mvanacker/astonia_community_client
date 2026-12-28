@@ -19,6 +19,7 @@
 #include "modder/modder.h"
 #include "protocol.h"
 #include "client/ext.h"
+#include "client/areachange.h"
 #include "sdl/sdl.h"
 #include "sdl/sdl_private.h"
 
@@ -908,6 +909,9 @@ static void sv_areainfo(unsigned char *buf)
 static void sv_server(unsigned char *buf)
 {
 	change_area = 1;
+	if (sockstate == 4) { // in the game (not a redirect at login): keep the old picture up
+		areachange_begin(&area_change, SDL_GetTicks());
+	}
 	// TODO: The following line is needed if the area servers are not all on the same IP
 	// address. BUT the vanilla server has a wrong IP hardcoded and this breaks the clients
 	// for the most common case of a single host running all areas. So. Commented out:
@@ -921,6 +925,7 @@ static void sv_logindone(void)
 {
 	login_done = 1;
 	bzero_client(1);
+	areachange_logindone(&area_change);
 }
 
 static void sv_special(unsigned char *buf)

@@ -191,6 +191,11 @@ int sdl_set_render_target(int target_id);
 void sdl_render_target_to_screen(int target_id, int x, int y, unsigned char alpha);
 void sdl_clear_render_target(int target_id);
 
+// Picture of the screen (smooth area transitions)
+int sdl_snapshot_take(void);
+void sdl_snapshot_draw(int alpha);
+void sdl_snapshot_free(void);
+
 void sdl_flush_textinput(void);
 void sdl_dump(FILE *fp);
 #ifdef DEVELOPER

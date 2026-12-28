@@ -24,6 +24,7 @@
 #include "gui/gui.h"
 #include "modder/modder.h"
 #include "protocol.h"
+#include "client/areachange.h"
 
 #define CLIENT_PROTOCOL_VERSION 4
 
@@ -127,6 +128,9 @@ DLL_EXPORT void client_send(void *buf, size_t len)
 {
 	if (len > MAX_OUTBUF - outused) {
 		return;
+	}
+	if (areachange_blocks_input(&area_change)) {
+		return; // area change: the player can't see the map this command is about
 	}
 
 	memcpy(outbuf + outused, buf, len);
@@ -594,6 +598,7 @@ int do_tick(void)
 	if (q_size > 0) {
 		auto_tick(map);
 		process(queue[q_out].buf, queue[q_out].size);
+		areachange_tick(&area_change, SDL_GetTicks());
 		q_out = (q_out + 1) % Q_SIZE;
 		q_size--;
 		hover_capture_tick();
