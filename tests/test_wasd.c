@@ -148,4 +148,38 @@ TEST(test_hold)
 	ASSERT_IN_RANGE(sent, 2, 5);
 }
 
-TEST_MAIN(test_directions(); test_orders(); test_bindings(); test_hold();)
+TEST(test_turn_mid_step)
+{
+	struct wasd_state st = {0};
+	int bx, by, tx, ty, dx, dy, i;
+
+	// standing still: the step ends where the character stands
+	wasd_step_end(0, 0, 6, 50, 50, &bx, &by);
+	ASSERT_EQ_INT(50, bx);
+	ASSERT_EQ_INT(50, by);
+
+	// every walking direction ends one tile along the map direction its
+	// screen delta points to (screen up, dir 6, is map -1,-1 like W)
+	{
+		static const int want[8][2] = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
+		for (i = 0; i < 8; i++) {
+			wasd_step_end(1, 8, i + 1, 50, 50, &bx, &by);
+			ASSERT_EQ_INT(50 + want[i][0], bx);
+			ASSERT_EQ_INT(50 + want[i][1], by);
+		}
+	}
+	wasd_step_end(1, 8, 9, 50, 50, &bx, &by); // no such direction
+	ASSERT_EQ_INT(50, bx);
+
+	// the reported case: walking up with W (dir 6) from (50,50), D joins mid-step
+	ASSERT_EQ_INT(WASD_MOVE, wasd_update(&st, 1, 0, 0, 0, 50, 50, &tx, &ty));
+	wasd_step_end(1, 8, 6, 50, 50, &bx, &by); // half way to (49,49)
+	ASSERT_EQ_INT(WASD_MOVE, wasd_update(&st, 1, 0, 0, 1, bx, by, &tx, &ty));
+	wasd_dir(1, 0, 0, 1, &dx, &dy);
+	// the new target lies straight along W+D from the tile being stepped onto,
+	// so the server never has to step sideways back to (50,50)'s line
+	ASSERT_EQ_INT(49 + dx * WASD_AHEAD, tx);
+	ASSERT_EQ_INT(49 + dy * WASD_AHEAD, ty);
+}
+
+TEST_MAIN(test_directions(); test_orders(); test_bindings(); test_hold(); test_turn_mid_step();)

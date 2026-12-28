@@ -825,7 +825,7 @@ int context_wasd_key(SDL_Keycode key)
 void context_wasd_tick(void)
 {
 	static struct wasd_state st;
-	int w = 0, a = 0, s = 0, d = 0, tx, ty;
+	int w = 0, a = 0, s = 0, d = 0, tx, ty, bx, by;
 
 	if (wasd_active()) {
 		const bool *k = SDL_GetKeyboardState(NULL);
@@ -835,7 +835,11 @@ void context_wasd_tick(void)
 		d = k[SDL_GetScancodeFromKey('d', NULL)];
 	}
 
-	switch (wasd_update(&st, w, a, s, d, originx, originy, &tx, &ty)) {
+	// aim from where the current step ends, so a key added mid-step turns
+	// cleanly instead of first stepping back toward the old tile's line
+	wasd_step_end(map[plrmn].action, map[plrmn].duration, map[plrmn].dir, originx, originy, &bx, &by);
+
+	switch (wasd_update(&st, w, a, s, d, bx, by, &tx, &ty)) {
 	case WASD_MOVE:
 		cmd_move(tx, ty);
 		return;

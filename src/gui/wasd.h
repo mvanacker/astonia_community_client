@@ -19,6 +19,7 @@ struct wasd_state {
 };
 
 int wasd_dir(int w, int a, int s, int d, int *dx, int *dy);
+void wasd_step_end(int action, int duration, int dir, int ox, int oy, int *bx, int *by);
 int wasd_update(struct wasd_state *st, int w, int a, int s, int d, int ox, int oy, int *tx, int *ty);
 int wasd_fix_bindings(char *row0, char *row1, int nslots);
 
