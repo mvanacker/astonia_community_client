@@ -116,6 +116,7 @@ typedef enum {
 #define CL_PING           39
 #define CL_GETQUESTLOG    40
 #define CL_REOPENQUEST    41
+#define CL_EXT            42 // Astonia 4 envelope, protocol 4 (client/ext.h)
 
 #define PAC_IDLE        0
 #define PAC_MOVE        1

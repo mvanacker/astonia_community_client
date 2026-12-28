@@ -61,6 +61,7 @@ pub fn build(b: *std.Build) void {
         "src/client/client.c",
         "src/client/skill.c",
         "src/client/protocol.c",
+        "src/client/ext.c",
 
         // GAME
         "src/game/game_core.c",
