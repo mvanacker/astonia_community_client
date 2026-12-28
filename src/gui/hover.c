@@ -149,7 +149,8 @@ static int hover_itemimpact(int slot, char lines[][ITEMIMPACT_LINELEN])
 	}
 
 	if (itemimpact_want(&impact_cache, slot, tick, &tag)) {
-		ext_send(EXT_CL_ITEMIMPACT, buf, itemimpact_request(slot, tag, buf));
+		size_t blen = itemimpact_request(slot, tag, buf); // fill buf before sending it
+		ext_send(EXT_CL_ITEMIMPACT, buf, blen);
 	}
 	if (!(ii = itemimpact_get(&impact_cache, slot))) {
 		return 0;
