@@ -64,3 +64,4 @@ linux_client.tar.gz
 
 # Astonia 4 art pipeline outputs (rebuilt by tools/art/warrior.py and proof.py)
 tools/art/out/
+!tools/art/projection.json
