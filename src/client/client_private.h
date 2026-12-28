@@ -42,7 +42,7 @@
 #define SV__FREE_FOR_USE2__ 38
 #define SV_CONTYPE          39
 #define SV_CONNAME          40
-#define SV__FREE_FOR_USE3__ 41
+#define SV_EXT              41 // Astonia 4 envelope, protocol 4 (client/ext.h)
 #define SV__FREE_FOR_USE4__ 42
 #define SV_LOGINDONE        43
 #define SV_SPECIAL          44

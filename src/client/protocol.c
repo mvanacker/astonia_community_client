@@ -18,6 +18,7 @@
 #include "gui/gui.h"
 #include "modder/modder.h"
 #include "protocol.h"
+#include "client/ext.h"
 #include "sdl/sdl.h"
 #include "sdl/sdl_private.h"
 
@@ -1265,6 +1266,10 @@ void process(unsigned char *buf, int size)
 			case SV_PROTOCOL:
 				len = 2;
 				break;
+			case SV_EXT:
+				ext_process(buf);
+				len = ext_len(buf);
+				break;
 
 			default:
 				len = (size_t)amod_process(buf);
@@ -1490,6 +1495,9 @@ uint32_t prefetch(unsigned char *buf, int size)
 			case SV_PROTOCOL:
 				sv_protocol(buf);
 				len = 2;
+				break;
+			case SV_EXT:
+				len = ext_len(buf);
 				break;
 
 			default:
