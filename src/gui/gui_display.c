@@ -18,6 +18,7 @@
 #include "sdl/sdl.h"
 #include "modder/modder.h"
 #include "lib/cjson/cJSON.h"
+#include "gui/hitchance.h"
 
 void display_helpandquest(void)
 {
@@ -335,6 +336,7 @@ void display(void)
 	display_minimap();
 	display_citem();
 	context_display(mousex, mousey);
+	hitchance_frame();
 	display_helpandquest(); // display last because it is on top
 
 	// Display lag warning when no server data received for > 500ms

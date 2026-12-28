@@ -12,6 +12,7 @@
 #include "client/protocol.h"
 #include "client/ext.h"
 #include "client/intent.h"
+#include "gui/hitchance.h"
 
 size_t ext_len(const unsigned char *buf)
 {
@@ -28,9 +29,11 @@ void ext_process(const unsigned char *buf)
 	(void)len;
 
 	switch (sub) {
-	// case EXT_SV_HITCHANCE: ...
 	case EXT_SV_INTENT:
 		intent_receive(data, len);
+		break;
+	case EXT_SV_HITCHANCE:
+		hitchance_receive(data, len);
 		break;
 	// case EXT_SV_ITEMIMPACT: ...
 	// case EXT_SV_AREA: ...
