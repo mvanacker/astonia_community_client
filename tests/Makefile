@@ -65,7 +65,9 @@ TEST_INTENT = $(BIN_DIR)/test_intent
 
 TEST_HITCHANCE = $(BIN_DIR)/test_hitchance
 
-all: $(TEST_SERIALIZED) $(TEST_CONCURRENT) $(TEST_HASH_DIAG) $(TEST_RENDER_PRIMS) $(TEST_SPRITE_CONFIG) $(TEST_WASD) $(TEST_ACTIONBAR) $(TEST_INTENT) $(TEST_HITCHANCE)
+TEST_ITEMIMPACT = $(BIN_DIR)/test_itemimpact
+
+all: $(TEST_SERIALIZED) $(TEST_CONCURRENT) $(TEST_HASH_DIAG) $(TEST_RENDER_PRIMS) $(TEST_SPRITE_CONFIG) $(TEST_WASD) $(TEST_ACTIONBAR) $(TEST_INTENT) $(TEST_HITCHANCE) $(TEST_ITEMIMPACT)
 test: run
 
 $(TEST_SERIALIZED): test_texture_cache.c $(ALL_SRCS)
@@ -123,6 +125,14 @@ $(TEST_HITCHANCE): test_hitchance.c ../src/gui/hitchance.c
 test_hitchance: $(TEST_HITCHANCE)
 	cd .. && ./bin/test_hitchance
 
+# Item-impact tooltip block (no SDL)
+$(TEST_ITEMIMPACT): test_itemimpact.c ../src/gui/itemimpact.c
+	@mkdir -p $(BIN_DIR)
+	$(CC) -O2 -g -Wall -Wextra -Wpedantic -I../src $^ -o $@
+
+test_itemimpact: $(TEST_ITEMIMPACT)
+	cd .. && ./bin/test_itemimpact
+
 # Run serialized tests (single-threaded cache tests)
 test_serialized: $(TEST_SERIALIZED)
 	@echo ""
@@ -164,7 +174,7 @@ test_sprite_config: $(TEST_SPRITE_CONFIG)
 	cd .. && ./bin/test_sprite_config
 
 # Run all tests in sequence
-run: test_serialized test_concurrent test_hash_diag test_render_prims test_sprite_config test_wasd test_actionbar test_intent test_hitchance
+run: test_serialized test_concurrent test_hash_diag test_render_prims test_sprite_config test_wasd test_actionbar test_intent test_hitchance test_itemimpact
 	@echo ""
 	@echo "==============================================="
 	@echo "All tests passed!"

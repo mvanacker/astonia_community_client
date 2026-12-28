@@ -13,6 +13,7 @@
 #include "client/ext.h"
 #include "client/intent.h"
 #include "gui/hitchance.h"
+#include "gui/gui.h"
 
 size_t ext_len(const unsigned char *buf)
 {
@@ -35,7 +36,9 @@ void ext_process(const unsigned char *buf)
 	case EXT_SV_HITCHANCE:
 		hitchance_receive(data, len);
 		break;
-	// case EXT_SV_ITEMIMPACT: ...
+	case EXT_SV_ITEMIMPACT:
+		hover_itemimpact_receive(data, len);
+		break;
 	// case EXT_SV_AREA: ...
 	default:
 		break; // unknown sub-code: skipped by its length, a newer server may know more

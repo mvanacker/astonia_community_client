@@ -22,6 +22,8 @@
 #include "client/client.h"
 #include "sdl/sdl.h"
 #include "modder/modder.h"
+#include "client/ext.h"
+#include "gui/itemimpact.h"
 
 DLL_EXPORT char hover_bless_text[120];
 DLL_EXPORT char hover_freeze_text[120];
@@ -110,6 +112,50 @@ static struct hover_item hi[MAX_INVENTORYSIZE + MAX_CONTAINERSIZE] = {0};
 
 static int last_look = 0, last_invsel = -1, last_line = 0, capture = 0;
 static tick_t last_tick = 0;
+
+// item impact (Astonia 4): server-computed damage per second if equipped, see itemimpact.h
+#define IMPACT_MAXLINES (ITEMIMPACT_MAXROWS + 2)
+static struct itemimpact_cache impact_cache;
+static unsigned int impact_values;
+
+void hover_itemimpact_receive(const unsigned char *data, size_t len)
+{
+	struct itemimpact ii;
+
+	if (itemimpact_parse(data, len, &ii)) {
+		itemimpact_store(&impact_cache, &ii, tick);
+	}
+}
+
+// The impact lines for an inventory slot; asks the server when needed.
+static int hover_itemimpact(int slot, char lines[][ITEMIMPACT_LINELEN])
+{
+	const struct itemimpact *ii;
+	unsigned char buf[2];
+	unsigned int h = 0;
+	int n, tag;
+
+	if (protocol_version < EXT_PROTOCOL || slot < 0 || slot >= _inventorysize || (slot >= 12 && slot < 30)) {
+		return 0; // only worn items and the backpack, not spells or containers
+	}
+
+	// new skills, spells or gear change every answer
+	for (n = 0; n < *game_v_max; n++) {
+		h = h * 31 + (unsigned short)value[0][n];
+	}
+	if (h != impact_values) {
+		impact_values = h;
+		itemimpact_invalidate(&impact_cache);
+	}
+
+	if (itemimpact_want(&impact_cache, slot, tick, &tag)) {
+		ext_send(EXT_CL_ITEMIMPACT, buf, itemimpact_request(slot, tag, buf));
+	}
+	if (!(ii = itemimpact_get(&impact_cache, slot))) {
+		return 0;
+	}
+	return itemimpact_lines(ii, slot < 12, lines, IMPACT_MAXLINES);
+}
 
 static int textlength(char *text)
 {
@@ -210,6 +256,7 @@ void hover_invalidate_inv(int slot)
 		return;
 	}
 	hi[slot].valid_till = 0;
+	itemimpact_invalidate(&impact_cache);
 }
 
 void hover_invalidate_inv_delayed(int slot)
@@ -256,28 +303,35 @@ static int display_hover(void)
 		// this would prevent idle logout
 		hi[slot].valid_till = max(hi[slot].valid_till, tick + TICKS);
 
-		int sx = mousex - hi[slot].width / 2;
+		char impact[IMPACT_MAXLINES][ITEMIMPACT_LINELEN];
+		int icnt = hover_itemimpact(slot, impact);
+		int width = hi[slot].width, lines = hi[slot].cnt + icnt;
+		for (int n = 0; n < icnt; n++) {
+			width = max(width, textlength(impact[n]));
+		}
+
+		int sx = mousex - width / 2;
 		if (sx < dotx(DOT_TL)) {
 			sx = dotx(DOT_TL);
 		}
-		if (sx > dotx(DOT_BR) - hi[slot].width - 8) {
-			sx = dotx(DOT_BR) - hi[slot].width - 8;
+		if (sx > dotx(DOT_BR) - width - 8) {
+			sx = dotx(DOT_BR) - width - 8;
 		}
 
 		int sy;
 		if (mousey < YRES / 2) {
 			sy = mousey + 16;
 		} else {
-			sy = mousey - hi[slot].cnt * 10 - 16;
+			sy = mousey - lines * 10 - 16;
 		}
 		if (sy < doty(DOT_TL)) {
 			sy = doty(DOT_TL);
 		}
-		if (sy > doty(DOT_BR) - hi[slot].cnt * 10 - 8) {
-			sy = doty(DOT_BR) - hi[slot].cnt * 10 - 8;
+		if (sy > doty(DOT_BR) - lines * 10 - 8) {
+			sy = doty(DOT_BR) - lines * 10 - 8;
 		}
 
-		render_shaded_rect(sx, sy, sx + hi[slot].width + 8, sy + hi[slot].cnt * 10 + 8, 0x0000, 150);
+		render_shaded_rect(sx, sy, sx + width + 8, sy + lines * 10 + 8, 0x0000, 150);
 
 		for (int n = 0; n < hi[slot].cnt; n++) {
 			int x = sx + 4;
@@ -308,6 +362,10 @@ static int display_hover(void)
 				buf[1] = 0;
 				x = render_text(x, sy + n * 10 + 4, col, 0, buf);
 			}
+		}
+		for (int n = 0; n < icnt; n++) { // the impact block: header like the other headings, then the rows
+			render_text(
+			    sx + 4, sy + (hi[slot].cnt + n) * 10 + 4, n == 0 ? IRGB(31, 31, 31) : IRGB(24, 24, 24), 0, impact[n]);
 		}
 		return 0;
 	} else {
