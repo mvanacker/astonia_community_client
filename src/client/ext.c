@@ -11,6 +11,7 @@
 #include "client/client_private.h"
 #include "client/protocol.h"
 #include "client/ext.h"
+#include "client/intent.h"
 
 size_t ext_len(const unsigned char *buf)
 {
@@ -28,7 +29,9 @@ void ext_process(const unsigned char *buf)
 
 	switch (sub) {
 	// case EXT_SV_HITCHANCE: ...
-	// case EXT_SV_INTENT: ...
+	case EXT_SV_INTENT:
+		intent_receive(data, len);
+		break;
 	// case EXT_SV_ITEMIMPACT: ...
 	// case EXT_SV_AREA: ...
 	default:

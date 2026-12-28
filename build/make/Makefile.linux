@@ -69,6 +69,7 @@ OBJS	=		src/gui/gui_core.o src/gui/gui_input.o src/gui/gui_display.o src/gui/gui
 			src/game/game_core.o src/game/game_effects.o src/game/game_lighting.o src/game/game_display.o\
 			src/game/render.o src/game/font.o src/game/main.o src/game/sprite.o src/game/sprite_config.o\
 			src/game/memory.o\
+			src/client/intent.o src/game/game_intent.o\
 			src/modder/modder.o\
 			src/sdl/sdl_core.o src/sdl/sdl_texture.o src/sdl/sdl_image.o src/sdl/sdl_effects.o src/sdl/sdl_draw.o src/sdl/sound.o\
 			src/helper/helper.o\
@@ -117,6 +118,8 @@ src/lib/cjson/cJSON.o:	src/lib/cjson/cJSON.c src/lib/cjson/cJSON.h
 
 src/gui/color.o:	src/gui/color.c src/astonia.h src/gui/gui.h src/gui/gui_private.h src/client/client.h src/game/game.h
 src/gui/wasd.o:	src/gui/wasd.c src/gui/wasd.h
+src/client/intent.o:	src/client/intent.c src/client/intent.h
+src/game/game_intent.o:	src/game/game_intent.c src/client/intent.h src/astonia.h src/game/game.h src/game/game_private.h src/gui/gui.h src/client/client.h
 src/gui/actionbar.o:	src/gui/actionbar.c src/gui/actionbar.h
 src/gui/context.o:	src/gui/context.c src/astonia.h src/gui/gui.h src/gui/gui_private.h src/client/client.h src/game/game.h
 src/gui/cmd.o:		src/gui/cmd.c src/astonia.h src/gui/gui.h src/gui/gui_private.h src/client/client.h src/game/game.h src/sdl/sdl.h src/modder/modder.h
