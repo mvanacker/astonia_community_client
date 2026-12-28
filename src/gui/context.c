@@ -20,6 +20,7 @@
 #include "sdl/sdl.h"
 #include "modder/modder.h"
 #include "gui/wasd.h"
+#include "gui/actionbar.h"
 
 static int c_on = 0, c_x, c_y, d_y, ori_x, ori_y;
 static size_t csel = -1ull, isel = -1ull, msel = -1ull;
@@ -450,25 +451,39 @@ int context_key_click(void)
 	return CMD_NONE;
 }
 
+// Bar code each bar key (Q E R F) was pressed with, so the layer held at
+// key-down counts even if Shift or Alt is let go before the key.
+static int bar_down[BAR_KEYS] = {BAR_EMPTY, BAR_EMPTY, BAR_EMPTY, BAR_EMPTY};
+
 void context_keydown(SDL_Keycode key)
 {
+	int k, code;
+
 	if (!(game_options & GO_ACTION)) {
 		return;
 	}
 	if (keymode) {
 		return;
 	}
-
 	if (context_wasd_key(key)) {
 		return;
 	}
-
-	// ignore key-down while over action bar
-	if (actsel != -1) {
+	if (key == 'k' && !vk_control && !vk_shift && !vk_alt) {
+		actionbar_toggle_book();
+		return;
+	}
+	if ((k = bar_key_index((int)key)) < 0 || vk_control) {
 		return;
 	}
 
-	switch (action_key2slot(key)) {
+	code = actionbar_code(bar_key_slot((int)key, vk_shift, vk_alt));
+	if (!actionbar_usable(code)) {
+		return;
+	}
+	bar_down[k] = code;
+
+	// aim while the key is held: pick the nearest target under the cursor
+	switch (code) {
 	case ACTION_ATTACK:
 		lcmd_override = CMD_CHR_ATTACK;
 		break;
@@ -589,9 +604,165 @@ int context_key_set_cmd(void)
 	return 1;
 }
 
-void context_keyup(SDL_Keycode key)
+// Map tile under the cursor, or MAXMN outside the map view.
+static void cursor_targets(size_t *csel, size_t *isel, size_t *msel)
+{
+	if (mousex >= dotx(DOT_MTL) && mousey >= doty(DOT_MTL) && mousex < dotx(DOT_MBR) && mousey < doty(DOT_MBR)) {
+		*csel = chrsel;
+		*isel = itmsel;
+		*msel = mapsel;
+	} else {
+		*csel = *isel = *msel = MAXMN;
+	}
+}
+
+// Do the action with bar code `code` at what the cursor points at.
+// Returns 1 if something was sent (0: no fitting target there).
+int context_do_action(int code)
 {
 	size_t csel, isel, msel;
+	int did = 0;
+
+	if (!actionbar_usable(code)) {
+		return 0;
+	}
+	cursor_targets(&csel, &isel, &msel);
+
+	switch (code) {
+	case ACTION_ATTACK:
+		if (csel != MAXMN) {
+			did = 1;
+			cmd_kill(map[csel].cn);
+		}
+		break;
+	case ACTION_FIREBALL:
+		if (csel != MAXMN) {
+			did = 1;
+			cmd_some_spell(CL_FIREBALL, 0, 0, map[csel].cn);
+		}
+		break;
+	case ACTION_LBALL:
+		if (csel != MAXMN) {
+			did = 1;
+			cmd_some_spell(CL_BALL, 0, 0, map[csel].cn);
+		}
+		break;
+	case ACTION_BLESS:
+		if (csel != MAXMN) {
+			did = 1;
+			cmd_some_spell(CL_BLESS, 0, 0, map[csel].cn);
+		}
+		break;
+	case ACTION_HEAL:
+		if (csel != MAXMN) {
+			did = 1;
+			cmd_some_spell(CL_HEAL, 0, 0, map[csel].cn);
+		}
+		break;
+	case ACTION_TAKEGIVE:
+		if (csprite) {
+			if (csel != MAXMN) {
+				did = 1;
+				cmd_give(map[csel].cn);
+			} else if (isel != MAXMN && (map[isel].flags & CMF_USE)) {
+				did = 1;
+				cmd_use(originx - (int)(MAPDX / 2U) + (int)(isel % MAPDX),
+				    originy - (int)(MAPDY / 2U) + (int)(isel / MAPDX));
+			} else if (msel != MAXMN) {
+				did = 1;
+				cmd_drop(originx - (int)(MAPDX / 2U) + (int)(msel % MAPDX),
+				    originy - (int)(MAPDY / 2U) + (int)(msel / MAPDX));
+			}
+		} else if (isel != MAXMN) {
+			if (map[(int)isel].flags & CMF_TAKE) {
+				did = 1;
+				cmd_take(originx - (int)(MAPDX / 2U) + (int)(isel % MAPDX),
+				    originy - (int)(MAPDY / 2U) + (int)(isel / MAPDX));
+			} else if (map[isel].flags & CMF_USE) {
+				did = 1;
+				cmd_use(originx - (int)(MAPDX / 2U) + (int)(isel % MAPDX),
+				    originy - (int)(MAPDY / 2U) + (int)(isel / MAPDX));
+			}
+		}
+		break;
+	case ACTION_LOOK:
+		if (isel != MAXMN) {
+			did = 1;
+			cmd_look_item(
+			    originx - (int)(MAPDX / 2U) + (int)(isel % MAPDX), originy - (int)(MAPDY / 2U) + (int)(isel / MAPDX));
+		} else if (csel != MAXMN) {
+			did = 1;
+			cmd_look_char(map[csel].cn);
+		} else if (msel != MAXMN) {
+			did = 1;
+			cmd_look_map(
+			    originx - (int)(MAPDX / 2U) + (int)(msel % MAPDX), originy - (int)(MAPDY / 2U) + (int)(msel / MAPDX));
+		}
+		break;
+
+	case 100 + ACTION_FIREBALL:
+		if (msel != MAXMN) {
+			did = 1;
+			cmd_some_spell(CL_FIREBALL, originx - (int)(MAPDX / 2U) + (int)(msel % MAPDX),
+			    originy - (int)(MAPDY / 2U) + (int)(msel / MAPDX), 0);
+		}
+		break;
+	case 100 + ACTION_LBALL:
+		if (msel != MAXMN) {
+			did = 1;
+			cmd_some_spell(CL_BALL, originx - (int)(MAPDX / 2U) + (int)(msel % MAPDX),
+			    originy - (int)(MAPDY / 2U) + (int)(msel / MAPDX), 0);
+		}
+		break;
+	case 100 + ACTION_FLASH:
+		did = 1;
+		cmd_some_spell(CL_FLASH, 0, 0, map[plrmn].cn);
+		break;
+	case 100 + ACTION_FREEZE:
+		did = 1;
+		cmd_some_spell(CL_FREEZE, 0, 0, map[plrmn].cn);
+		break;
+	case 100 + ACTION_SHIELD:
+		did = 1;
+		cmd_some_spell(CL_MAGICSHIELD, 0, 0, map[plrmn].cn);
+		break;
+	case 100 + ACTION_BLESS:
+		did = 1;
+		cmd_some_spell(CL_BLESS, 0, 0, map[plrmn].cn);
+		break;
+	case 100 + ACTION_HEAL:
+		did = 1;
+		cmd_some_spell(CL_HEAL, 0, 0, map[plrmn].cn);
+		break;
+	case 100 + ACTION_WARCRY:
+		did = 1;
+		cmd_some_spell(CL_WARCRY, 0, 0, map[plrmn].cn);
+		break;
+	case 100 + ACTION_PULSE:
+		did = 1;
+		cmd_some_spell(CL_PULSE, 0, 0, map[plrmn].cn);
+		break;
+	case 100 + ACTION_FIRERING:
+		did = 1;
+		cmd_some_spell(CL_FIREBALL, 0, 0, map[plrmn].cn);
+		break;
+	case 100 + ACTION_MAP:
+		did = 1;
+		minimap_toggle();
+		break;
+	}
+	return did;
+}
+
+// Should this key press go to the action bar even with Shift or Alt held?
+int context_bar_key(SDL_Keycode key)
+{
+	return (game_options & GO_ACTION) && !keymode && !vk_control && bar_key_index((int)key) >= 0;
+}
+
+void context_keyup(SDL_Keycode key)
+{
+	int k, code;
 
 	lcmd_override = CMD_NONE;
 
@@ -602,6 +773,12 @@ void context_keyup(SDL_Keycode key)
 	if (!(game_options & GO_ACTION)) {
 		return;
 	}
+	if ((k = bar_key_index((int)key)) < 0) {
+		return;
+	}
+	code = bar_down[k];
+	bar_down[k] = BAR_EMPTY;
+
 	if (keymode) {
 		return;
 	}
@@ -611,132 +788,31 @@ void context_keyup(SDL_Keycode key)
 	if (context_wasd_key(key)) {
 		return;
 	}
-	if (key == '-') {
-		return;
-	}
-	if ((unsigned int)key & 0xffffff00U) {
-		return;
-	}
-
-	if (actsel != (int)MAXMN && !act_lck) {
-		action_set_key(actsel, key);
-		return;
-	}
-
-	if (mousex >= dotx(DOT_MTL) && mousey >= doty(DOT_MTL) && mousex < dotx(DOT_MBR) && mousey < doty(DOT_MBR)) {
-		csel = chrsel;
-		isel = itmsel;
-		msel = mapsel;
-	} else {
-		csel = isel = msel = MAXMN;
-	}
-
-	switch (action_key2slot(key)) {
-	case ACTION_ATTACK:
-		if (csel != MAXMN) {
-			cmd_kill(map[csel].cn);
-		}
-		break;
-	case ACTION_FIREBALL:
-		if (csel != MAXMN) {
-			cmd_some_spell(CL_FIREBALL, 0, 0, map[csel].cn);
-		}
-		break;
-	case ACTION_LBALL:
-		if (csel != MAXMN) {
-			cmd_some_spell(CL_BALL, 0, 0, map[csel].cn);
-		}
-		break;
-	case ACTION_BLESS:
-		if (csel != MAXMN) {
-			cmd_some_spell(CL_BLESS, 0, 0, map[csel].cn);
-		}
-		break;
-	case ACTION_HEAL:
-		if (csel != MAXMN) {
-			cmd_some_spell(CL_HEAL, 0, 0, map[csel].cn);
-		}
-		break;
-	case ACTION_TAKEGIVE:
-		if (csprite) {
-			if (csel != MAXMN) {
-				cmd_give(map[csel].cn);
-			} else if (isel != MAXMN && (map[isel].flags & CMF_USE)) {
-				cmd_use(originx - (int)(MAPDX / 2U) + (int)(isel % MAPDX),
-				    originy - (int)(MAPDY / 2U) + (int)(isel / MAPDX));
-			} else if (msel != MAXMN) {
-				cmd_drop(originx - (int)(MAPDX / 2U) + (int)(msel % MAPDX),
-				    originy - (int)(MAPDY / 2U) + (int)(msel / MAPDX));
-			}
-		} else if (isel != MAXMN) {
-			if (map[(int)isel].flags & CMF_TAKE) {
-				cmd_take(originx - (int)(MAPDX / 2U) + (int)(isel % MAPDX),
-				    originy - (int)(MAPDY / 2U) + (int)(isel / MAPDX));
-			} else if (map[isel].flags & CMF_USE) {
-				cmd_use(originx - (int)(MAPDX / 2U) + (int)(isel % MAPDX),
-				    originy - (int)(MAPDY / 2U) + (int)(isel / MAPDX));
-			}
-		}
-		break;
-	case ACTION_LOOK:
-		if (isel != MAXMN) {
-			cmd_look_item(
-			    originx - (int)(MAPDX / 2U) + (int)(isel % MAPDX), originy - (int)(MAPDY / 2U) + (int)(isel / MAPDX));
-		} else if (csel != MAXMN) {
-			cmd_look_char(map[csel].cn);
-		} else if (msel != MAXMN) {
-			cmd_look_map(
-			    originx - (int)(MAPDX / 2U) + (int)(msel % MAPDX), originy - (int)(MAPDY / 2U) + (int)(msel / MAPDX));
-		}
-		break;
-
-	case 100 + ACTION_FIREBALL:
-		if (msel != MAXMN) {
-			cmd_some_spell(CL_FIREBALL, originx - (int)(MAPDX / 2U) + (int)(msel % MAPDX),
-			    originy - (int)(MAPDY / 2U) + (int)(msel / MAPDX), 0);
-		}
-		break;
-	case 100 + ACTION_LBALL:
-		if (msel != MAXMN) {
-			cmd_some_spell(CL_BALL, originx - (int)(MAPDX / 2U) + (int)(msel % MAPDX),
-			    originy - (int)(MAPDY / 2U) + (int)(msel / MAPDX), 0);
-		}
-		break;
-	case 100 + ACTION_FLASH:
-		cmd_some_spell(CL_FLASH, 0, 0, map[plrmn].cn);
-		break;
-	case 100 + ACTION_FREEZE:
-		cmd_some_spell(CL_FREEZE, 0, 0, map[plrmn].cn);
-		break;
-	case 100 + ACTION_SHIELD:
-		cmd_some_spell(CL_MAGICSHIELD, 0, 0, map[plrmn].cn);
-		break;
-	case 100 + ACTION_BLESS:
-		cmd_some_spell(CL_BLESS, 0, 0, map[plrmn].cn);
-		break;
-	case 100 + ACTION_HEAL:
-		cmd_some_spell(CL_HEAL, 0, 0, map[plrmn].cn);
-		break;
-	case 100 + ACTION_WARCRY:
-		cmd_some_spell(CL_WARCRY, 0, 0, map[plrmn].cn);
-		break;
-	case 100 + ACTION_PULSE:
-		cmd_some_spell(CL_PULSE, 0, 0, map[plrmn].cn);
-		break;
-	case 100 + ACTION_FIRERING:
-		cmd_some_spell(CL_FIREBALL, 0, 0, map[plrmn].cn);
-		break;
-	case 100 + ACTION_MAP:
-		minimap_toggle();
-		break;
-	}
+	context_do_action(code);
 }
 
-// WASD movement: active in action-key mode while the chat line is closed and
-// no modifier is held (Ctrl/Alt/Shift + letter keep their old meaning).
+// A mouse button (BAR_MOUSE_...) was released over the map: if a skill sits
+// in its bar slot, use it there. Returns 1 if done, 0 to let the button do
+// what it always did.
+int context_mouse_action(int button)
+{
+	int code;
+
+	if (!(game_options & GO_ACTION)) {
+		return 0;
+	}
+	code = actionbar_code(bar_mouse_slot(button));
+	if (code < 0) {
+		return 0;
+	}
+	return context_do_action(code);
+}
+
+// WASD movement: active in action-key mode while the chat line is closed.
+// Modifiers don't matter, so Shift/Alt + Q E R F can be used while walking.
 static int wasd_active(void)
 {
-	return (game_options & GO_ACTION) && !keymode && !vk_control && !vk_alt && !vk_shift;
+	return (game_options & GO_ACTION) && !keymode;
 }
 
 // 1 if key is one of W, A, S, D and walks now, so it must not do anything else.
@@ -774,7 +850,8 @@ void context_wasd_tick(void)
 	// hold-to-walk with the left mouse button over open ground
 	{
 		static struct hold_state hold;
-		int held = vk_lbut && lcmd == CMD_MAP_MOVE && mapsel != MAXMN;
+		int held =
+		    vk_lbut && lcmd == CMD_MAP_MOVE && mapsel != MAXMN && actionbar_code(bar_mouse_slot(BAR_MOUSE_LEFT)) < 0;
 
 		if (held) {
 			tx = originx - (int)(MAPDX / 2U) + (int)(mapsel % MAPDX);

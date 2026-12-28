@@ -15,6 +15,8 @@
 #include "gui/gui.h"
 #include "gui/gui_private.h"
 #include "gui/wasd.h"
+#include "gui/actionbar.h"
+#include "sdl/sdl.h"
 #include "game/game.h"
 #include "client/client.h"
 #include "modder/modder.h"
@@ -1220,222 +1222,418 @@ int16_t has_action_skill(int i)
 	return value[0][action_skill[i]];
 }
 
-int action_key2slot(SDL_Keycode key)
+// ----- Astonia 4 action bar (actionbar.h): placeholder look until the graphics phase -----
+
+static int bar[BAR_SLOTS];
+static int bar_ready = 0;
+static int bar_picker = -1; // real slot whose picker is open
+static int bar_picker_btn = 0;
+static int bar_book = 0; // spell book open
+static int bar_drag = BAR_EMPTY; // code dragged from the spell book
+
+#define PICK_W   170
+#define PICK_H   18
+#define BOOK_COL 3
+#define BOOK_W   150
+#define BOOK_H   24
+
+static int pick_codes[32], pick_n = 0, pick_x0 = 0, pick_y0 = 0;
+static int book_x0 = 0, book_y0 = 0;
+
+void actionbar_reset(void)
+{
+	bar_defaults(bar);
+	bar_ready = 1;
+}
+
+static void bar_init(void)
+{
+	if (!bar_ready) {
+		actionbar_reset();
+	}
+}
+
+void actionbar_save(unsigned char *buf)
+{
+	bar_init();
+	bar_save(bar, buf);
+}
+
+void actionbar_load(const unsigned char *buf, size_t len)
+{
+	bar_init();
+	bar_load(bar, buf, len);
+}
+
+int actionbar_code(int slot)
+{
+	bar_init();
+	if (slot < 0 || slot >= BAR_SLOTS) {
+		return BAR_EMPTY;
+	}
+	return bar[slot];
+}
+
+// Does this client version have the action at all (v3.5 has no pulse)?
+static int bar_exists(int code)
+{
+	int id = code % 100;
+
+	return code >= 0 && id < MAXACTIONSLOT && action_skill[id] != -2 && action_row[code >= 100][id] != ' ';
+}
+
+// Does this character have the action, in this aim (character vs self/tile)?
+int actionbar_usable(int code)
+{
+	int id, row;
+
+	if (code < 0) {
+		return 0;
+	}
+	id = code % 100;
+	row = code >= 100;
+	if (id >= MAXACTIONSLOT || !has_action_skill(id)) {
+		return 0;
+	}
+	return action_row[row][id] != ' ';
+}
+
+static const char *bar_name(int code, int slot)
+{
+	static char buf[80];
+	int id;
+
+	if (code == BAR_EMPTY) {
+		return "(empty)";
+	}
+	if (code == BAR_DEFAULT) {
+		return slot == bar_mouse_slot(BAR_MOUSE_RIGHT) ? "Normal (look)" : "Normal (walk, attack, use)";
+	}
+	id = code % 100;
+	if (code >= 100 && (id == ACTION_FIREBALL || id == ACTION_LBALL)) {
+		snprintf(buf, sizeof(buf), "%s (at ground)", action_text[id]);
+	} else if (code >= 100 && (id == ACTION_BLESS || id == ACTION_HEAL)) {
+		snprintf(buf, sizeof(buf), "%s (self)", action_text[id]);
+	} else {
+		snprintf(buf, sizeof(buf), "%s", action_text[id]);
+	}
+	return buf;
+}
+
+// Bar buttons: 0-3 the keys, 4 a gap, 5-7 the mouse buttons. Returns the shown
+// position (0..BAR_SHOWN-1) of button btn, or -1.
+int actionbar_button_shown(int btn)
+{
+	if (btn >= 0 && btn < BAR_KEYS) {
+		return btn;
+	}
+	if (btn > BAR_KEYS && btn <= BAR_KEYS + BAR_MOUSE) {
+		return btn - 1;
+	}
+	return -1;
+}
+
+static int shown_button(int shown)
+{
+	return shown < BAR_KEYS ? shown : shown + 1;
+}
+
+static int bar_held_layer(void)
+{
+	return bar_layer(vk_shift, vk_alt);
+}
+
+void actionbar_open_picker(int btn)
+{
+	int shown = actionbar_button_shown(btn);
+
+	if (shown < 0) {
+		return;
+	}
+	bar_picker = bar_shown_slot(shown, bar_held_layer());
+	bar_picker_btn = btn;
+}
+
+void actionbar_toggle_book(void)
+{
+	bar_book ^= 1;
+	bar_picker = -1;
+}
+
+void actionbar_close(void)
+{
+	bar_book = 0;
+	bar_picker = -1;
+	bar_drag = BAR_EMPTY;
+}
+
+static void bar_set(int slot, int code)
+{
+	if (bar_assign(bar, slot, code)) {
+		save_options();
+	}
+}
+
+static int in_rect(int x, int y, int w, int h)
+{
+	return mousex >= x && mousex < x + w && mousey >= y && mousey < y + h;
+}
+
+// Actions the spell book lists: those this client version has.
+static int book_codes[32], book_n = 0;
+
+static void book_fill(void)
 {
 	int i;
 
-	for (i = 0; i < MAXACTIONSLOT; i++) {
-		if (!has_action_skill(i)) {
-			continue;
+	book_n = 0;
+	for (i = 0; i < bar_nabilities && book_n < 32; i++) {
+		if (bar_exists(bar_abilities[i])) {
+			book_codes[book_n++] = bar_abilities[i];
 		}
-		if ((SDL_Keycode)action_row[0][i] == key) {
+	}
+}
+
+static int book_hit(void)
+{
+	int i;
+
+	for (i = 0; i < book_n; i++) {
+		if (in_rect(book_x0 + (i % BOOK_COL) * BOOK_W, book_y0 + 20 + (i / BOOK_COL) * BOOK_H, BOOK_W, BOOK_H)) {
 			return i;
-		}
-		if ((SDL_Keycode)action_row[1][i] == key) {
-			return i + 100;
 		}
 	}
 	return -1;
 }
 
-SDL_Keycode action_slot2key(int slot)
+static int book_inside(void)
 {
-	if (slot > 100) {
-		slot -= 100;
-		if (slot < 0 || slot >= MAXACTIONSLOT) {
-			return SDLK_UNKNOWN;
-		}
-		return (SDL_Keycode)action_row[1][slot];
-	}
-	if (slot < 0 || slot >= MAXACTIONSLOT) {
-		return SDLK_UNKNOWN;
-	}
-	return (SDL_Keycode)action_row[0][slot];
+	return bar_book && in_rect(book_x0 - 8, book_y0 - 8, BOOK_COL * BOOK_W + 16,
+	                       20 + ((book_n + BOOK_COL - 1) / BOOK_COL) * BOOK_H + 16);
 }
 
-int act_lck = 1;
-
-static int get_action_key_row(int slot)
+static int picker_hit(void)
 {
-	if (action_row[0][slot] == ' ') {
-		return 1;
-	} else if (action_row[1][slot] == ' ') {
+	int i;
+
+	for (i = 0; i < pick_n; i++) {
+		if (in_rect(pick_x0, pick_y0 + i * PICK_H, PICK_W, PICK_H)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+// Mouse buttons for the picker, the spell book and dragging. Returns 1 if the
+// event was used up here.
+int actionbar_mouse(int what)
+{
+	int i, shown;
+
+	if (!context_key_enabled()) {
 		return 0;
-	} else if (actsel >= 0 && actsel < MAXACTIONSLOT && butx(BUT_ACT_BEG + actsel) < mousex) {
-		return 1;
 	}
 
+	switch (what) {
+	case SDL_MOUM_LDOWN:
+		if (bar_picker != -1) {
+			return 1;
+		}
+		if (bar_book && (i = book_hit()) != -1 && actionbar_usable(book_codes[i])) {
+			bar_drag = book_codes[i];
+			return 1;
+		}
+		return book_inside();
+
+	case SDL_MOUM_LUP:
+		if (bar_drag != BAR_EMPTY) {
+			if (actsel != -1 && (shown = actionbar_button_shown(actsel)) != -1) {
+				bar_set(bar_shown_slot(shown, bar_held_layer()), bar_drag);
+			}
+			bar_drag = BAR_EMPTY;
+			return 1;
+		}
+		if (bar_picker != -1) {
+			if ((i = picker_hit()) != -1) {
+				bar_set(bar_picker, pick_codes[i]);
+			}
+			bar_picker = -1;
+			return 1;
+		}
+		return book_inside();
+
+	case SDL_MOUM_RDOWN:
+	case SDL_MOUM_RUP:
+		if (bar_picker != -1 || bar_drag != BAR_EMPTY) {
+			bar_picker = -1;
+			bar_drag = BAR_EMPTY;
+			return 1;
+		}
+		return book_inside();
+	}
 	return 0;
 }
 
-void action_set_key(int slot, SDL_Keycode key)
+static void bar_icon(int code, int x, int y, unsigned char scale, int bright)
 {
-	int row, i;
+	RenderFX fx;
 
-	if (slot < 0 || slot >= MAXACTIONSLOT) {
-		return;
-	}
-	if (key < 'a' || key > 'z') {
-		return;
-	}
-
-	row = get_action_key_row(slot);
-
-	if (action_row[row][slot] == ' ') {
-		return;
-	}
-
-	for (i = 0; i < MAXACTIONSLOT * 2; i++) {
-		if ((SDL_Keycode) * (action_row[0] + i) == key) {
-			*(action_row[0] + i) = '-';
-		}
-	}
-
-	action_row[row][slot] = (char)key;
-
-	save_options();
+	bzero(&fx, sizeof(fx));
+	fx.scale = scale;
+	fx.sat = 14;
+	fx.sprite = (unsigned int)(800 + code % 100);
+	fx.ml = fx.ll = fx.rl = fx.ul = fx.dl = bright ? RENDERFX_BRIGHT : RENDERFX_NORMAL_LIGHT;
+	render_sprite_fx(&fx, x, y);
 }
 
-static char *unlocked_desc = "Move the mouse over one of the other icons and press the key you want to assign to it.";
-static char *locked_desc = "Change the keys assigned to the icons.";
+static const char *bar_label(int shown, int layer)
+{
+	static const char *keys = "QERF";
+	static const char *mouse[BAR_MOUSE] = {"LMB", "RMB", "MMB"};
+	static const char *pre[BAR_LAYERS] = {"", "S+", "A+", "SA+"};
+	static char buf[16];
+
+	if (shown >= BAR_KEYS) {
+		return mouse[shown - BAR_KEYS];
+	}
+	snprintf(buf, sizeof(buf), "%s%c", pre[layer], keys[shown]);
+	return buf;
+}
+
+static void display_picker(void)
+{
+	int i, code, slot = bar_picker, mouse = slot >= BAR_KEYS * BAR_LAYERS, h;
+
+	pick_n = 0;
+	for (i = 0; i < bar_nabilities && pick_n < 30; i++) {
+		if (actionbar_usable(bar_abilities[i])) {
+			pick_codes[pick_n++] = bar_abilities[i];
+		}
+	}
+	pick_codes[pick_n++] = mouse ? BAR_DEFAULT : BAR_EMPTY;
+
+	h = pick_n * PICK_H;
+	pick_x0 = butx(BUT_ACT_BEG + bar_picker_btn) - PICK_W / 2;
+	pick_y0 = buty(BUT_ACT_BEG + bar_picker_btn) - 30 - h;
+	render_shaded_rect(pick_x0 - 4, pick_y0 - 18, pick_x0 + PICK_W + 4, pick_y0 + h + 4, 0, 170);
+	render_text(pick_x0, pick_y0 - 15, IRGB(31, 31, 20), RENDER_TEXT_LEFT, "Put on this slot:");
+
+	i = picker_hit();
+	for (int n = 0; n < pick_n; n++) {
+		code = pick_codes[n];
+		if (n == i) {
+			render_shaded_rect(
+			    pick_x0, pick_y0 + n * PICK_H, pick_x0 + PICK_W, pick_y0 + (n + 1) * PICK_H, IRGB(8, 8, 16), 200);
+		}
+		if (code >= 0) {
+			bar_icon(code, pick_x0 + 9, pick_y0 + n * PICK_H + 9, 40, n == i);
+		}
+		render_text(pick_x0 + 22, pick_y0 + n * PICK_H + 4, code == bar[slot] ? IRGB(31, 31, 10) : IRGB(31, 31, 31),
+		    RENDER_TEXT_LEFT, bar_name(code, slot));
+	}
+}
+
+static void display_book(void)
+{
+	int i, code, hit, rows, usable;
+
+	book_fill();
+	rows = (book_n + BOOK_COL - 1) / BOOK_COL;
+	book_x0 = (XRES - BOOK_COL * BOOK_W) / 2;
+	book_y0 = doty(DOT_MTL) + 60;
+	render_shaded_rect(
+	    book_x0 - 8, book_y0 - 8, book_x0 + BOOK_COL * BOOK_W + 8, book_y0 + 20 + rows * BOOK_H + 8, 0, 180);
+	render_text(book_x0, book_y0, IRGB(31, 31, 20), RENDER_TEXT_LEFT,
+	    "Spell book (placeholder): drag a skill onto the bar. K or Escape closes.");
+
+	hit = book_hit();
+	for (i = 0; i < book_n; i++) {
+		int x = book_x0 + (i % BOOK_COL) * BOOK_W, y = book_y0 + 20 + (i / BOOK_COL) * BOOK_H;
+
+		code = book_codes[i];
+		usable = actionbar_usable(code);
+		if (i == hit && usable) {
+			render_shaded_rect(x, y, x + BOOK_W - 4, y + BOOK_H - 2, IRGB(8, 8, 16), 200);
+		}
+		bar_icon(code, x + 11, y + 11, 50, i == hit && usable);
+		render_text(x + 26, y + 7, usable ? IRGB(31, 31, 31) : IRGB(14, 14, 14), RENDER_TEXT_LEFT, bar_name(code, -1));
+	}
+	if (hit != -1) {
+		int y = book_y0 + 20 + rows * BOOK_H + 14;
+
+		render_shaded_rect(book_x0 - 8, y - 4, book_x0 + BOOK_COL * BOOK_W + 8, y + 40, 0, 180);
+		render_text_break(
+		    book_x0, y, book_x0 + BOOK_COL * BOOK_W, IRGB(31, 31, 31), 0, action_desc[book_codes[hit] % 100]);
+	}
+}
 
 void display_action(void)
 {
-	static uint32_t hoover_start = 0, hoover_start2 = 0;
-	static int hoover_sel = 0;
-	char buf[4];
-	RenderFX fx;
+	int shown, slot, code, layer, btn;
+	static const char *layer_name[BAR_LAYERS] = {"", "Shift", "Alt", "Shift+Alt"};
 
 	if (!context_key_enabled()) {
-		hoover_sel = 0;
 		return;
 	}
-	if (vk_control || vk_alt) {
-		hoover_sel = 0;
-		return;
+	bar_init();
+
+	if (bar_book) {
+		display_book();
 	}
 
-	if (hoover_sel != actsel) {
-		hoover_sel = actsel;
-		hoover_start = tick + HOVER_DELAY;
-	}
-
-	bzero(&fx, sizeof(fx));
-	fx.scale = 80;
-	fx.sat = 14;
 	if (context_action_enabled()) {
-		for (int i = 0; i < MAXACTIONSLOT; i++) {
-			if (!has_action_skill(i)) {
-				continue;
+		layer = bar_held_layer();
+		for (shown = 0; shown < BAR_SHOWN; shown++) {
+			btn = shown_button(shown);
+			slot = bar_shown_slot(shown, layer);
+			code = bar[slot];
+
+			render_shaded_rect(butx(BUT_ACT_BEG + btn) - 17, buty(BUT_ACT_BEG + btn) - 17, butx(BUT_ACT_BEG + btn) + 17,
+			    buty(BUT_ACT_BEG + btn) + 17, 0, actsel == btn ? 200 : 120);
+			if (actionbar_usable(code)) {
+				bar_icon(code, butx(BUT_ACT_BEG + btn), buty(BUT_ACT_BEG + btn), 80, actsel == btn);
+			} else if (code == BAR_DEFAULT) {
+				render_text(
+				    butx(BUT_ACT_BEG + btn), buty(BUT_ACT_BEG + btn) - 4, IRGB(20, 20, 20), RENDER_ALIGN_CENTER, "std");
 			}
-			fx.sprite = (unsigned int)(800 + i);
-			fx.ml = fx.ll = fx.rl = fx.ul = fx.dl =
-			    (i == actsel || i == action_ovr) ? RENDERFX_BRIGHT : RENDERFX_NORMAL_LIGHT;
-			render_sprite_fx(&fx, butx(BUT_ACT_BEG + i), buty(BUT_ACT_BEG + i));
-			if (i == actsel) {
-				if (act_lck) { // non-keybinding mode
-					if (hoover_start > tick) { // display just the name first
-						render_text(butx(BUT_ACT_BEG + i), buty(BUT_ACT_BEG + i) - 30, IRGB(31, 31, 31),
-						    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, action_text[i]);
-					} else { // display name and desc after hovering for a short while
-						int y = 40 + render_text_break_length(0, 0, 120, IRGB(31, 31, 31), 0, action_desc[i]);
-						render_shaded_rect(butx(BUT_ACT_BEG + i) - 64, buty(BUT_ACT_BEG + i) - y - 4,
-						    butx(BUT_ACT_BEG + i) + 64, buty(BUT_ACT_BEG + i) - 15, 0, 130);
-						render_text(butx(BUT_ACT_BEG + i), buty(BUT_ACT_BEG + i) - y, IRGB(31, 31, 31),
-						    RENDER_TEXT_BIG | RENDER_ALIGN_CENTER, action_text[i]);
-						render_text_break(butx(BUT_ACT_BEG + i) - 60, buty(BUT_ACT_BEG + i) - y + 15,
-						    butx(BUT_ACT_BEG + i) + 60, IRGB(31, 31, 31), 0, action_desc[i]);
-					}
-					// display key-bindings
-					if (action_row[0][i] > ' ') {
-						buf[0] = (char)action_slot2key(i);
-						buf[1] = 0;
-						render_text(butx(BUT_ACT_BEG + i) - 8, buty(BUT_ACT_BEG + i) - 11, IRGB(31, 31, 31),
-						    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, buf);
-					}
-					if (action_row[1][i] > ' ') {
-						buf[0] = (char)action_slot2key(i + 100);
-						buf[1] = 0;
-						render_text(butx(BUT_ACT_BEG + i) + 8, buty(BUT_ACT_BEG + i) - 11, IRGB(31, 31, 31),
-						    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, buf);
-					}
-				} else { // keybinding mode
-					int row = get_action_key_row(i);
-					// display key-bindings
-					if (row == 0 && action_row[0][i] > ' ') {
-						buf[0] = (char)action_slot2key(i);
-						buf[1] = 0;
-						render_text(butx(BUT_ACT_BEG + i) - 8, buty(BUT_ACT_BEG + i) - 11, IRGB(31, 31, 31),
-						    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, buf);
-					}
-					if (row == 1 && action_row[1][i] > ' ') {
-						buf[0] = (char)action_slot2key(i + 100);
-						buf[1] = 0;
-						render_text(butx(BUT_ACT_BEG + i) + 8, buty(BUT_ACT_BEG + i) - 11, IRGB(31, 31, 31),
-						    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, buf);
-					}
-					int y = 30;
-					if (action_row[0][i] > ' ' && action_row[1][i] > ' ') {
-						if (row == 0) {
-							render_text(butx(BUT_ACT_BEG + i), buty(BUT_ACT_BEG + i) - y, IRGB(31, 31, 31),
-							    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, "(Aimed at character version)");
-						} else if (action_skill[i] == sv_val(V_BLESS) || action_skill[i] == sv_val(V_HEAL)) {
-							render_text(butx(BUT_ACT_BEG + i), buty(BUT_ACT_BEG + i) - y, IRGB(31, 31, 31),
-							    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, "(Aimed at self version)");
-						} else {
-							render_text(butx(BUT_ACT_BEG + i), buty(BUT_ACT_BEG + i) - y, IRGB(31, 31, 31),
-							    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, "(Aimed at map tile version)");
-						}
-						y += 10;
-					}
-					render_text_fmt(butx(BUT_ACT_BEG + i), buty(BUT_ACT_BEG + i) - y, IRGB(31, 31, 31),
-					    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, "Press key to assign to %s", action_text[i]);
-				}
+			render_text(butx(BUT_ACT_BEG + btn), buty(BUT_ACT_BEG + btn) + 9, IRGB(31, 31, 31),
+			    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, bar_label(shown, layer));
+
+			if (actsel == btn && bar_picker == -1 && bar_drag == BAR_EMPTY) {
+				render_text(butx(BUT_ACT_BEG + btn), buty(BUT_ACT_BEG + btn) - 30, IRGB(31, 31, 31),
+				    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER,
+				    code >= 0 && !actionbar_usable(code) ? "(not learned)" : bar_name(code, slot));
+				render_text(butx(BUT_ACT_BEG + btn), buty(BUT_ACT_BEG + btn) - 42, IRGB(20, 20, 20),
+				    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, "Click to change");
 			}
 		}
+		if (layer) {
+			render_text(butx(BUT_ACT_BEG) - 24, buty(BUT_ACT_BEG) - 4, IRGB(31, 31, 10),
+			    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, layer_name[layer]);
+		}
+		if (bar_picker != -1) {
+			display_picker();
+		}
+	}
 
-		fx.sprite = 853;
+	if (bar_drag != BAR_EMPTY) {
+		bar_icon(bar_drag, mousex, mousey, 70, 1);
+	}
+
+	{
+		RenderFX fx;
+
+		bzero(&fx, sizeof(fx));
+		fx.scale = 80;
+		fx.sat = 14;
+		fx.sprite = context_action_enabled() ? 853 : 852;
 		fx.ml = fx.ll = fx.rl = fx.ul = fx.dl = butsel == BUT_ACT_OPN ? RENDERFX_BRIGHT : RENDERFX_NORMAL_LIGHT;
 		render_sprite_fx(&fx, butx(BUT_ACT_OPN), buty(BUT_ACT_OPN));
 		if (butsel == BUT_ACT_OPN) {
-			render_text(butx(BUT_ACT_OPN) - 8, buty(BUT_ACT_OPN) - 11, IRGB(31, 31, 31),
-			    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, "-");
-			render_text(butx(BUT_ACT_OPN) + 8, buty(BUT_ACT_OPN) - 11, IRGB(31, 31, 31),
-			    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, "=");
 			render_text(butx(BUT_ACT_OPN), buty(BUT_ACT_OPN) - 30, IRGB(31, 31, 31),
-			    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, "Hide/Show");
+			    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, "Hide/Show (K: spell book)");
 		}
-
-		fx.sprite = (unsigned int)(851 - act_lck);
-		fx.ml = fx.ll = fx.rl = fx.ul = fx.dl = butsel == BUT_ACT_LCK ? RENDERFX_BRIGHT : RENDERFX_NORMAL_LIGHT;
-		render_sprite_fx(&fx, butx(BUT_ACT_LCK), buty(BUT_ACT_LCK));
-		if (butsel == BUT_ACT_LCK) {
-			if (hoover_start2 > tick) { // display just the name first
-				render_text(butx(BUT_ACT_LCK), buty(BUT_ACT_LCK) - 30, IRGB(31, 31, 31),
-				    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER, act_lck ? "Assign Keys" : "Lock Keys");
-			} else { // display name and desc after hovering for a short while
-				int y = 40 +
-				        render_text_break_length(0, 0, 120, IRGB(31, 31, 31), 0, act_lck ? locked_desc : unlocked_desc);
-				render_shaded_rect(butx(BUT_ACT_LCK) - 64, buty(BUT_ACT_LCK) - y - 4, butx(BUT_ACT_LCK) + 64,
-				    buty(BUT_ACT_LCK) - 15, 0, 130);
-				render_text(butx(BUT_ACT_LCK), buty(BUT_ACT_LCK) - y, IRGB(31, 31, 31),
-				    RENDER_TEXT_FRAMED | RENDER_ALIGN_CENTER | RENDER_TEXT_BIG, act_lck ? "Assign Keys" : "Lock Keys");
-				render_text_break(butx(BUT_ACT_LCK) - 60, buty(BUT_ACT_LCK) - y + 15, butx(BUT_ACT_LCK) + 60,
-				    IRGB(31, 31, 31), 0, act_lck ? locked_desc : unlocked_desc);
-			}
-		} else {
-			hoover_start2 = tick + HOVER_DELAY;
-		}
-	} else {
-		fx.sprite = 852;
-		fx.ml = fx.ll = fx.rl = fx.ul = fx.dl = butsel == BUT_ACT_OPN ? RENDERFX_BRIGHT : RENDERFX_NORMAL_LIGHT;
-		render_sprite_fx(&fx, butx(BUT_ACT_OPN), buty(BUT_ACT_OPN));
 	}
-}
-
-void display_action_lock(void)
-{
-	act_lck ^= 1;
 }
 
 void display_action_open(void)
