@@ -30,11 +30,30 @@ struct pc_msg {
 	uint16_t area, mirror, port, x, y; // hint (x, y also for viewer)
 	uint32_t server; // hint (as in SV_SERVER; the client keeps its host name, like SV_SERVER)
 	char pass[PC_PASS_LEN];
+	int has_exit; // hint: the server said where the exit is (newer servers)
+	uint16_t ex, ey; // hint: the exit in this area
 };
 
 // Parse an EXT_SV_AREA payload. Returns 1 if it is a known, complete kind
 // (longer payloads are fine: fields may be added at the end).
 int pc_parse_msg(const unsigned char *data, size_t len, struct pc_msg *m);
+
+// Looking ahead: the next area drawn past this area's edge. A tile of the
+// game's map that lies outside this area (world x or y outside
+// 1..PC_AREA_SIZE-2) shows the view's tile at the same spot moved by the
+// exit-to-arrival offset, so the exit tile meets the arrival spot and
+// nothing moves when the view takes over. Both maps are laid out for dist.
+#define PC_AREA_SIZE 256
+
+struct pc_stitch {
+	int dist;
+	int main_ox, main_oy; // origin of the game's map (its centre, in world tiles)
+	int view_ox, view_oy; // origin of the view
+	int dx, dy; // arrival minus exit
+};
+
+// The view tile for game map tile (x, y), or -1 if it stays as it is.
+int pc_stitch_tile(const struct pc_stitch *s, int x, int y);
 
 // The 72-byte viewer login: name (40), pass (16), magic | version (4), 12 zero bytes.
 #define PC_LOGIN_LEN 72

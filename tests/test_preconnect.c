@@ -57,6 +57,21 @@ TEST(test_messages)
 	ASSERT_EQ_INT(241, m.y);
 	ASSERT_TRUE(memcmp(m.pass, "abc123def456ghi7", PC_PASS_LEN) == 0);
 	ASSERT_FALSE(pc_parse_msg(hint_bytes, 34, &m)); // cut off
+	ASSERT_FALSE(m.has_exit); // an older server: no exit, no looking ahead
+
+	{
+		unsigned char with_exit[39];
+		memcpy(with_exit, hint_bytes, 35);
+		with_exit[35] = 0xfd; // exit x 253, y 241, as the server's test sends
+		with_exit[36] = 0;
+		with_exit[37] = 0xf1;
+		with_exit[38] = 0;
+		ASSERT_TRUE(pc_parse_msg(with_exit, sizeof(with_exit), &m));
+		ASSERT_TRUE(m.has_exit);
+		ASSERT_EQ_INT(253, m.ex);
+		ASSERT_EQ_INT(241, m.ey);
+		ASSERT_EQ_INT(249, m.x);
+	}
 
 	ASSERT_TRUE(pc_parse_msg(cancel, sizeof(cancel), &m));
 	ASSERT_EQ_INT(PC_KIND_CANCEL, m.kind);
@@ -304,5 +319,37 @@ TEST(test_decide)
 	ASSERT_EQ_INT(PC_OTHER_LAYOUT, pc_decide(&d, 10040));
 }
 
-TEST_MAIN(test_messages(); test_login(); test_frame(); test_view_stream(); test_view_rejects(); test_autotick();
-    test_decide();)
+// Aston's east exit at (253,241) leads to Cameron (7,23): Cameron's west
+// side is drawn past Aston's east edge, the exit tile meeting the arrival
+TEST(test_stitch)
+{
+	struct pc_stitch s;
+	int d = (int)TDIST, w = d * 2 + 1;
+
+	s.dist = d;
+	s.main_ox = 234; // standing 19 tiles west of the exit
+	s.main_oy = 241;
+	s.view_ox = 7; // the view stands on the arrival spot
+	s.view_oy = 23;
+	s.dx = 7 - 253;
+	s.dy = 23 - 241;
+
+	// world (255,241) is past Aston's edge: Cameron (9,23)
+	ASSERT_EQ_INT((9 - (7 - d)) + (23 - (23 - d)) * w, pc_stitch_tile(&s, 255 - (234 - d), 241 - (241 - d)));
+	// world (254,241) is Aston's own last column, (100,241) well inside
+	ASSERT_EQ_INT(-1, pc_stitch_tile(&s, 254 - (234 - d), 241 - (241 - d)));
+	ASSERT_EQ_INT(-1, pc_stitch_tile(&s, 200 - (234 - d), 241 - (241 - d)));
+	// past the edge but further than the view reaches
+	s.main_ox = 254;
+	s.view_ox = 7 - 30;
+	ASSERT_EQ_INT(-1, pc_stitch_tile(&s, 2 * d, d));
+
+	// standing on the exit, the centre tile is the view's centre
+	s.main_ox = 253;
+	s.view_ox = 7;
+	ASSERT_EQ_INT(-1, pc_stitch_tile(&s, d, d)); // (but it is inside Aston)
+	ASSERT_EQ_INT((d + 2) + d * w, pc_stitch_tile(&s, d + 2, d)); // world 255 -> Cameron 9
+}
+
+TEST_MAIN(test_messages(); test_stitch(); test_login(); test_frame(); test_view_stream(); test_view_rejects();
+    test_autotick(); test_decide();)

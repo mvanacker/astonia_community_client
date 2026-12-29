@@ -32,6 +32,7 @@ static union ceffect view_ceffect[MAXEF];
 static unsigned char view_ueffect[MAXEF];
 static unsigned char view_inbuf[PC_INBUF];
 static unsigned char view_tick[65536];
+static struct map stitch_map[(DISTMAX * 2 + 1) * (DISTMAX * 2 + 1)];
 
 static struct {
 	int phase;
@@ -320,4 +321,64 @@ void preconnect_frame(void)
 	if (pc.phase == PCS_TAKEOVER && pc.view.ticks != pc.copied) {
 		copy_view();
 	}
+}
+
+// Looking ahead (preconnect_view.h, pc_stitch_tile()): the next area past
+// this area's edge, lined up with the exit. Those tiles are only drawn:
+// no character numbers, effects or take/use flags from the other area, so
+// names, clicks and spells never mix the two areas up.
+struct map *preconnect_display_map(void)
+{
+	struct pc_stitch s;
+	uint16_t ox, oy;
+	unsigned int x, y;
+	int v, copied = 0;
+	map_index_t mn;
+	struct map *t;
+
+	if (pc.phase != PCS_OPEN || !pc.view.accepted || !pc.view.ticks || !pc.hint.has_exit || pc.view.dist != DIST) {
+		return map;
+	}
+
+	// the view's sprites and lights for now, with its own origin (some
+	// animations are phased by world position)
+	ox = originx;
+	oy = originy;
+	originx = pc.view.originx;
+	originy = pc.view.originy;
+	set_map_values(view_map, tick);
+	originx = ox;
+	originy = oy;
+
+	s.dist = (int)DIST;
+	s.main_ox = originx;
+	s.main_oy = originy;
+	s.view_ox = pc.view.originx;
+	s.view_oy = pc.view.originy;
+	s.dx = (int)pc.hint.x - (int)pc.hint.ex;
+	s.dy = (int)pc.hint.y - (int)pc.hint.ey;
+
+	for (y = 0; y < MAPDY; y++) {
+		for (x = 0; x < MAPDX; x++) {
+			if ((v = pc_stitch_tile(&s, (int)x, (int)y)) < 0 || !view_map[v].rlight) {
+				continue;
+			}
+			mn = mapmn(x, y);
+			if (!copied) {
+				memcpy(stitch_map, map, sizeof(struct map) * MAPDX * MAPDY);
+				copied = 1;
+			}
+			t = stitch_map + mn;
+			*t = view_map[v];
+			t->cn = 0;
+			t->flags &= ~(unsigned int)(CMF_TAKE | CMF_USE);
+			memset(t->ef, 0, sizeof(t->ef));
+		}
+	}
+	return copied ? stitch_map : map;
+}
+
+int preconnect_is_display_map(const struct map *cmap)
+{
+	return cmap == stitch_map;
 }

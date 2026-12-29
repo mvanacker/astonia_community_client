@@ -17,6 +17,7 @@
 #include "gui/gui.h"
 #include "client/client.h"
 #include "client/intent.h"
+#include "client/preconnect.h"
 #include "game/model3d_game.h"
 
 static int trans_x(int frx, int fry, int tox, int toy, int step, uint32_t start)
@@ -1347,7 +1348,7 @@ void display_game_map(struct map *cmap)
 	show_bubbles();
 	dg_time += SDL_GetTicks() - start;
 
-	if (cmap == map) { // avoid acting on prefetch
+	if (cmap == map || preconnect_is_display_map(cmap)) { // avoid acting on prefetch
 		// selection on ground
 		if (mapsel != MAXMN || context_getnm() != MAXMN) {
 			size_t mn;
@@ -1512,7 +1513,7 @@ void display_game(void)
 {
 	display_game_spells();
 	display_game_spells2();
-	display_game_map(map);
+	display_game_map(preconnect_display_map()); // the next area past the edge, near an exit
 	intent_display();
 	display_game_names();
 	display_pents();

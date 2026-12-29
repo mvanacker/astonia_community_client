@@ -37,6 +37,13 @@ void preconnect_frame(void);
 // old freeze) and the minimap is not fed (the view is not this area yet)
 int preconnect_taking_over(void);
 
+// the map to draw this frame: the game's map, or a copy of it with the
+// next area drawn past this area's edge while a view near an exit is open
+struct map *preconnect_display_map(void);
+// is cmap that copy? (display_game_map() draws it as the game's map, not
+// as a texture prefetch)
+int preconnect_is_display_map(const struct map *cmap);
+
 // the game connection is closed (logout, kicked, quit): drop the view
 void preconnect_close(void);
 
