@@ -351,5 +351,5 @@ TEST(test_stitch)
 	ASSERT_EQ_INT((d + 2) + d * w, pc_stitch_tile(&s, d + 2, d)); // world 255 -> Cameron 9
 }
 
-TEST_MAIN(test_messages(); test_stitch(); test_login(); test_frame(); test_view_stream(); test_view_rejects(); test_autotick();
-    test_decide();)
+TEST_MAIN(test_messages(); test_stitch(); test_login(); test_frame(); test_view_stream(); test_view_rejects();
+    test_autotick(); test_decide();)

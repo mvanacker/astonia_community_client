@@ -44,12 +44,14 @@ int pc_parse_msg(const unsigned char *data, size_t len, struct pc_msg *m);
 // exit-to-arrival offset, so the exit tile meets the arrival spot and
 // nothing moves when the view takes over. Both maps are laid out for dist.
 #define PC_AREA_SIZE 256
+
 struct pc_stitch {
 	int dist;
 	int main_ox, main_oy; // origin of the game's map (its centre, in world tiles)
 	int view_ox, view_oy; // origin of the view
 	int dx, dy; // arrival minus exit
 };
+
 // The view tile for game map tile (x, y), or -1 if it stays as it is.
 int pc_stitch_tile(const struct pc_stitch *s, int x, int y);
 
