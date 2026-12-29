@@ -59,14 +59,9 @@ fn drive_connect(s: &mut AstoniaSock, total_to: Option<Duration>) -> io::Result<
     let start = Instant::now();
 
     loop {
+        // Poll at least once, also with a zero timeout: that is the
+        // "check without waiting" a game loop asks for every frame.
         let to = remaining_timeout(start, total_to);
-        if let Some(t) = total_to
-            && start.elapsed() >= t
-        {
-            return Ok(false);
-        }
-
-        // Respect remaining timeout (or None = wait forever).
         s.poll.poll(&mut s.events, to)?;
 
         // Proceed only when we see a writable event for our token.
@@ -82,6 +77,11 @@ fn drive_connect(s: &mut AstoniaSock, total_to: Option<Duration>) -> io::Result<
             // No writable yet; if no overall timeout was requested,
             // return pending so the caller/game loop can drive us.
             if total_to.is_none() {
+                return Ok(false);
+            }
+            if let Some(t) = total_to
+                && start.elapsed() >= t
+            {
                 return Ok(false);
             }
             // Otherwise, continue looping within the (still active) timeout window.
@@ -441,5 +441,38 @@ pub unsafe extern "C" fn astonia_net_peer_ipv4(sock: *mut AstoniaSock, out_be: *
 pub unsafe extern "C" fn astonia_net_close(sock: *mut AstoniaSock) {
     if !sock.is_null() {
         drop(unsafe { Box::from_raw(sock) });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::CString;
+    use std::net::TcpListener;
+
+    // A game loop connects without waiting and then checks every frame with
+    // a zero timeout (the area pre-connect view does this). That must finish
+    // the connection instead of reporting "pending" forever.
+    #[test]
+    fn zero_timeout_polls_finish_a_connect() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let host = CString::new("127.0.0.1").unwrap();
+
+        let sock = astonia_net_connect(host.as_ptr(), port, 0);
+        assert!(!sock.is_null());
+
+        let mut connected = false;
+        for _ in 0..500 {
+            let n = unsafe { astonia_net_poll(sock, POLL_WRITE, 0) };
+            assert!(n >= 0, "poll failed");
+            if n & POLL_WRITE != 0 {
+                connected = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        unsafe { astonia_net_close(sock) };
+        assert!(connected, "zero-timeout polls never finished the connect");
     }
 }

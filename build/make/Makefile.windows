@@ -278,7 +278,7 @@ bin/moac.exe lib/moac.a lib/moac.lib:	verify-sdl3-mixer $(OBJS) $(ASTONIA_NET_LI
 bin/moac_dbg.exe lib/moac_dbg.a:	$(OBJS) $(ASTONIA_NET_LIB)
 			$(CC) $(LDFLAGS_CONSOLE) -Wl,--out-implib,lib/moac_dbg.a -o bin/moac_dbg.exe $(OBJS) $(ASTONIA_NET_LIB) $(LIBS)
 
-$(ASTONIA_NET_LIB):
+$(ASTONIA_NET_LIB): $(wildcard $(ASTONIA_NET_DIR)/src/*.rs) $(ASTONIA_NET_DIR)/Cargo.toml
 			cargo build --release --manifest-path $(ASTONIA_NET_DIR)/Cargo.toml --target $(ASTONIA_NET_TGT)
 
 bin/amod.dll:		src/amod/amod.o lib/moac.a
