@@ -17,6 +17,7 @@
 #include "game/game.h"
 #include "sdl/sdl.h"
 #include "modder/modder.h"
+#include "client/preconnect.h"
 
 #define MAXQUEST2 10
 
@@ -562,15 +563,21 @@ void exec_cmd(int cmd, int a)
 
 	action_ovr = ACTION_NONE;
 	context_key_reset();
+	if (cmd != CMD_NONE && cmd != CMD_MAP_MOVE) {
+		preconnect_click_cancel(); // another order replaces a click into the next area
+	}
 
 	switch (cmd) {
 	case CMD_NONE:
 		return;
 
-	case CMD_MAP_MOVE:
-		cmd_move(
-		    originx - (int)(MAPDX / 2U) + (int)(mapsel % MAPDX), originy - (int)(MAPDY / 2U) + (int)(mapsel / MAPDX));
+	case CMD_MAP_MOVE: {
+		int x = originx - (int)(MAPDX / 2U) + (int)(mapsel % MAPDX),
+		    y = originy - (int)(MAPDY / 2U) + (int)(mapsel / MAPDX);
+		(void)preconnect_move(&x, &y); // a click into the next area walks to the exit first
+		cmd_move(x, y);
 		return;
+	}
 	case CMD_MAP_DROP:
 		cmd_drop(
 		    originx - (int)(MAPDX / 2U) + (int)(mapsel % MAPDX), originy - (int)(MAPDY / 2U) + (int)(mapsel / MAPDX));

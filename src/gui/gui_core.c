@@ -400,7 +400,9 @@ int main_loop(void)
 				gui_last_tick_time = gui_last_tick;
 				do_tick();
 				ltick++;
-				if (sockstate == 4 && !areachange_blocks_input(&area_change)) {
+				// not while the view of the next area stands in: its moves would be
+				// dropped, and the held keys walk on as soon as the new area is in
+				if (sockstate == 4 && !areachange_blocks_input(&area_change) && !preconnect_taking_over()) {
 					context_wasd_tick();
 				}
 

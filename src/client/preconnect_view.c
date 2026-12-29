@@ -37,13 +37,30 @@ int pc_parse_msg(const unsigned char *data, size_t len, struct pc_msg *m)
 			m->ey = load_u16(data + 21 + PC_PASS_LEN);
 			m->has_exit = 1;
 		}
+		if (len >= 19 + PC_PASS_LEN + 9) {
+			m->dx = (int16_t)load_u16(data + 23 + PC_PASS_LEN);
+			m->dy = (int16_t)load_u16(data + 25 + PC_PASS_LEN);
+			m->flags = data[27 + PC_PASS_LEN];
+			m->has_seam = 1;
+		}
 		return m->port != 0;
 	case PC_KIND_CANCEL:
+		if (len < 5) {
+			return 0;
+		}
+		m->id = load_u32(data + 1);
+		return 1;
 	case PC_KIND_DEPART:
 		if (len < 5) {
 			return 0;
 		}
 		m->id = load_u32(data + 1);
+		if (len >= 10) {
+			m->x = load_u16(data + 5);
+			m->y = load_u16(data + 7);
+			m->dir = data[9];
+			m->has_arrival = 1;
+		}
 		return 1;
 	case PC_KIND_VIEWER:
 		if (len < 5) {
@@ -54,6 +71,17 @@ int pc_parse_msg(const unsigned char *data, size_t len, struct pc_msg *m)
 		return 1;
 	default:
 		return 0;
+	}
+}
+
+void pc_hint_offset(const struct pc_msg *m, int *dx, int *dy)
+{
+	if (m->has_seam) {
+		*dx = m->dx;
+		*dy = m->dy;
+	} else {
+		*dx = (int)m->x - (int)m->ex;
+		*dy = (int)m->y - (int)m->ey;
 	}
 }
 
@@ -512,4 +540,28 @@ int pc_stitch_tile(const struct pc_stitch *s, int x, int y)
 		return -1;
 	}
 	return vx + vy * w;
+}
+
+int pc_shift_tile(int dist, int x, int y, int sx, int sy)
+{
+	int w = dist * 2 + 1, vx = x + sx, vy = y + sy;
+
+	if (vx < 0 || vx >= w || vy < 0 || vy >= w) {
+		return -1;
+	}
+	return vx + vy * w;
+}
+
+int pc_click_through(const struct pc_stitch *s, int x, int y, int ex, int ey, int *wx, int *wy, int *nx, int *ny)
+{
+	int mx = x - (s->main_ox - s->dist), my = y - (s->main_oy - s->dist);
+
+	if (pc_stitch_tile(s, mx, my) < 0) {
+		return 0; // this area's own tile, or past the edge where the view has nothing
+	}
+	*wx = ex;
+	*wy = ey;
+	*nx = x + s->dx;
+	*ny = y + s->dy;
+	return 1;
 }

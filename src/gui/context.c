@@ -21,6 +21,7 @@
 #include "modder/modder.h"
 #include "gui/wasd.h"
 #include "gui/actionbar.h"
+#include "client/preconnect.h"
 
 static int c_on = 0, c_x, c_y, d_y, ori_x, ori_y;
 static size_t csel = -1ull, isel = -1ull, msel = -1ull;
@@ -841,6 +842,7 @@ void context_wasd_tick(void)
 
 	switch (wasd_update(&st, w, a, s, d, bx, by, &tx, &ty)) {
 	case WASD_MOVE:
+		preconnect_click_cancel(); // the keys steer now
 		cmd_move(tx, ty);
 		return;
 	case WASD_STOP:
@@ -864,6 +866,7 @@ void context_wasd_tick(void)
 			tx = ty = 0;
 		}
 		if (hold_update(&hold, held, tx, ty, originx, originy)) {
+			(void)preconnect_move(&tx, &ty); // held over the next area: walk to the exit, then on
 			cmd_move(tx, ty);
 		}
 	}

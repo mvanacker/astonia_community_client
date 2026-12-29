@@ -1,6 +1,7 @@
 /*
  * Area pre-connect: the view connection and the hooks (see preconnect.h).
  */
+#include <stdlib.h>
 #include <string.h>
 #include <zlib.h>
 #include <SDL3/SDL.h>
@@ -25,6 +26,7 @@
 #define PC_KEEPALIVE_MS   1000 // the server closes a silent view
 #define PC_PREFETCH_TICKS 12 // load the view's textures every half second
 #define PC_TAKEOVER_MS    5000 // the new area never answered: stop copying the view
+#define PC_CLICK_MS       20000 // a click into the next area is forgotten after this long
 
 static struct map view_map[(DISTMAX * 2 + 1) * (DISTMAX * 2 + 1)];
 static struct player view_names[MAXCHARS];
@@ -46,6 +48,12 @@ static struct {
 	int departed;
 	uint32_t depart_id;
 	tick_t depart_tick;
+	struct pc_msg depart; // the last depart (arrival spot and facing, from newer servers)
+	int sx, sy; // taking over: the game's map centre minus the view's (the player arrives off the view's centre)
+	int click; // a click into the next area: walk on to (click_x, click_y) there once it took over
+	int click_x, click_y, click_dx, click_dy;
+	uint16_t click_area;
+	uint64_t click_time;
 	int prefetched, copied; // view ticks at the last prefetch and copy
 	struct map self; // our own character, as it stood when SV_SERVER came
 	struct player self_name;
@@ -118,6 +126,7 @@ void preconnect_ext(const unsigned char *data, size_t len)
 		pc.departed = 1;
 		pc.depart_id = m.id;
 		pc.depart_tick = tick;
+		pc.depart = m;
 		break;
 	}
 }
@@ -126,21 +135,36 @@ void preconnect_ext(const unsigned char *data, size_t len)
 static void copy_view(void)
 {
 	map_index_t c = mapmn(MAPDX / 2, MAPDY / 2);
-	unsigned int cn = pc.self.cn;
+	unsigned int cn = pc.self.cn, x, y;
 	struct map *t;
+	int v;
 
-	memcpy(map, view_map, sizeof(struct map) * MAPDX * MAPDY);
+	if (!pc.sx && !pc.sy) {
+		memcpy(map, view_map, sizeof(struct map) * MAPDX * MAPDY);
+	} else { // we arrive off the view's centre: move it so we stand in the middle
+		for (y = 0; y < MAPDY; y++) {
+			for (x = 0; x < MAPDX; x++) {
+				v = pc_shift_tile((int)DIST, (int)x, (int)y, pc.sx, pc.sy);
+				if (v < 0) {
+					memset(map + mapmn(x, y), 0, sizeof(struct map));
+				} else {
+					map[mapmn(x, y)] = view_map[v];
+				}
+			}
+		}
+	}
 	memcpy(player, view_names, sizeof(view_names));
 	memcpy(ceffect, view_ceffect, sizeof(view_ceffect));
 	memcpy(ueffect, view_ueffect, sizeof(view_ueffect));
-	originx = pc.view.originx;
-	originy = pc.view.originy;
+	originx = (uint16_t)(pc.view.originx + pc.sx);
+	originy = (uint16_t)(pc.view.originy + pc.sy);
 
 	t = map + c;
 	t->csprite = pc.self.csprite;
 	t->cn = cn;
 	t->cflags = pc.self.cflags;
-	t->dir = pc.self.dir;
+	t->dir =
+	    pc.depart.has_arrival && pc.depart.dir >= 1 && pc.depart.dir <= 8 ? (unsigned char)pc.depart.dir : pc.self.dir;
 	t->health = pc.self.health;
 	t->mana = pc.self.mana;
 	t->shield = pc.self.shield;
@@ -177,7 +201,25 @@ int preconnect_server(uint16_t port)
 			note("pre-connect: changing areas the old way (%d)", r);
 		}
 		view_close();
+		pc.click = 0;
 		return 0;
+	}
+
+	// where we arrive: the depart says (newer servers), else the view's centre
+	pc.sx = pc.sy = 0;
+	if (pc.depart.has_arrival) {
+		pc.sx = (int)pc.depart.x - (int)pc.view.originx;
+		pc.sy = (int)pc.depart.y - (int)pc.view.originy;
+		if (abs(pc.sx) > (int)DIST / 2 || abs(pc.sy) > (int)DIST / 2) {
+			pc.sx = pc.sy = 0; // can't happen (the server allows 16 tiles); the real map will put it right
+		}
+	}
+	if (pc.click) { // a click into the next area through another passage: forget it
+		int dx, dy;
+		pc_hint_offset(&pc.hint, &dx, &dy);
+		if (pc.click_area != pc.hint.area || pc.click_dx != dx || pc.click_dy != dy) {
+			pc.click = 0;
+		}
 	}
 
 	c = mapmn(MAPDX / 2, MAPDY / 2);
@@ -197,6 +239,61 @@ void preconnect_logindone(void)
 		note("pre-connect: the new area took over after %d ms", (int)(SDL_GetTicks() - pc.takeover_start));
 		view_close();
 		pc.hint.id = 0;
+		if (pc.click && SDL_GetTicks() - pc.click_time < PC_CLICK_MS) {
+			cmd_move(pc.click_x, pc.click_y); // walk on to where the player clicked
+		}
+	}
+	pc.click = 0;
+}
+
+// the stitch of the look-ahead for this frame, or 0 if none is drawn
+static int stitch_now(struct pc_stitch *s)
+{
+	if (pc.phase != PCS_OPEN || !pc.view.accepted || !pc.view.ticks || !pc.hint.has_exit || pc.view.dist != DIST) {
+		return 0;
+	}
+	s->dist = (int)DIST;
+	s->main_ox = originx;
+	s->main_oy = originy;
+	s->view_ox = pc.view.originx;
+	s->view_oy = pc.view.originy;
+	pc_hint_offset(&pc.hint, &s->dx, &s->dy);
+	return 1;
+}
+
+int preconnect_move(int *x, int *y)
+{
+	struct pc_stitch s;
+	int wx, wy, nx, ny, v;
+
+	if (pc.phase == PCS_TAKEOVER) {
+		return 0; // dropped anyway (client_send()); keep a click made before
+	}
+	if (!stitch_now(&s) || !pc_click_through(&s, *x, *y, pc.hint.ex, pc.hint.ey, &wx, &wy, &nx, &ny)) {
+		pc.click = 0; // a walk in this area replaces a click into the next
+		return 0;
+	}
+	v = pc_stitch_tile(&s, *x - (s.main_ox - s.dist), *y - (s.main_oy - s.dist));
+	if (v < 0 || !view_map[v].rlight) {
+		pc.click = 0; // dark there: nothing drawn to click on
+		return 0;
+	}
+	pc.click = 1;
+	pc.click_x = nx;
+	pc.click_y = ny;
+	pc.click_dx = s.dx;
+	pc.click_dy = s.dy;
+	pc.click_area = pc.hint.area;
+	pc.click_time = SDL_GetTicks();
+	*x = wx;
+	*y = wy;
+	return 1;
+}
+
+void preconnect_click_cancel(void)
+{
+	if (pc.phase != PCS_TAKEOVER) {
+		pc.click = 0;
 	}
 }
 
@@ -210,6 +307,7 @@ void preconnect_close(void)
 	view_close();
 	pc.hint.id = 0;
 	pc.departed = 0;
+	pc.click = 0;
 }
 
 // read what arrived on the view connection and parse whole ticks; 0 if it closed
@@ -336,7 +434,7 @@ struct map *preconnect_display_map(void)
 	map_index_t mn;
 	struct map *t;
 
-	if (pc.phase != PCS_OPEN || !pc.view.accepted || !pc.view.ticks || !pc.hint.has_exit || pc.view.dist != DIST) {
+	if (!stitch_now(&s)) {
 		return map;
 	}
 
@@ -349,14 +447,6 @@ struct map *preconnect_display_map(void)
 	set_map_values(view_map, tick);
 	originx = ox;
 	originy = oy;
-
-	s.dist = (int)DIST;
-	s.main_ox = originx;
-	s.main_oy = originy;
-	s.view_ox = pc.view.originx;
-	s.view_oy = pc.view.originy;
-	s.dx = (int)pc.hint.x - (int)pc.hint.ex;
-	s.dy = (int)pc.hint.y - (int)pc.hint.ey;
 
 	for (y = 0; y < MAPDY; y++) {
 		for (x = 0; x < MAPDX; x++) {

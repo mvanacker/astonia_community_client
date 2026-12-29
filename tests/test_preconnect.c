@@ -44,6 +44,8 @@ TEST(test_messages)
 	struct pc_msg m;
 	static const unsigned char cancel[5] = {2, 7, 0, 0, 0};
 	static const unsigned char depart[6] = {3, 7, 0, 0, 0, 99}; // a longer payload is fine
+	static const unsigned char depart_at[10] = {3, 7, 0, 0, 0, 4, 0, 0x16, 0, 3}; // arrival 4,22, dir 3
+	int dx, dy;
 	static const unsigned char viewer[5] = {4, 0xf9, 0, 0xf1, 0};
 	static const unsigned char unknown[5] = {9, 0, 0, 0, 0};
 
@@ -71,6 +73,26 @@ TEST(test_messages)
 		ASSERT_EQ_INT(253, m.ex);
 		ASSERT_EQ_INT(241, m.ey);
 		ASSERT_EQ_INT(249, m.x);
+		ASSERT_FALSE(m.has_seam);
+		pc_hint_offset(&m, &dx, &dy); // no seam offset sent: arrival minus exit
+		ASSERT_EQ_INT(249 - 253, dx);
+		ASSERT_EQ_INT(0, dy);
+	}
+
+	{
+		unsigned char paired[44]; // newer servers: seam offset and flags, as the server's test sends
+		static const unsigned char tail[9] = {0xfd, 0, 0xf1, 0, 0x09, 0xff, 0x22, 0xff, 1};
+		memcpy(paired, hint_bytes, 35);
+		memcpy(paired + 35, tail, sizeof(tail));
+		ASSERT_TRUE(pc_parse_msg(paired, sizeof(paired), &m));
+		ASSERT_TRUE(m.has_exit);
+		ASSERT_TRUE(m.has_seam);
+		ASSERT_EQ_INT(-247, m.dx);
+		ASSERT_EQ_INT(-222, m.dy);
+		ASSERT_EQ_INT(PC_HINT_PAIRED, m.flags);
+		pc_hint_offset(&m, &dx, &dy);
+		ASSERT_EQ_INT(-247, dx);
+		ASSERT_EQ_INT(-222, dy);
 	}
 
 	ASSERT_TRUE(pc_parse_msg(cancel, sizeof(cancel), &m));
@@ -80,6 +102,13 @@ TEST(test_messages)
 	ASSERT_EQ_INT(PC_KIND_DEPART, m.kind);
 	ASSERT_EQ_INT(7, (int)m.id);
 	ASSERT_FALSE(pc_parse_msg(depart, 4, &m));
+	ASSERT_FALSE(m.has_arrival); // an older server: no arrival spot
+	ASSERT_TRUE(pc_parse_msg(depart_at, sizeof(depart_at), &m));
+	ASSERT_TRUE(m.has_arrival);
+	ASSERT_EQ_INT(7, (int)m.id);
+	ASSERT_EQ_INT(4, m.x);
+	ASSERT_EQ_INT(22, m.y);
+	ASSERT_EQ_INT(3, m.dir);
 	ASSERT_TRUE(pc_parse_msg(viewer, sizeof(viewer), &m));
 	ASSERT_EQ_INT(PC_KIND_VIEWER, m.kind);
 	ASSERT_EQ_INT(249, m.x);
@@ -351,5 +380,42 @@ TEST(test_stitch)
 	ASSERT_EQ_INT((d + 2) + d * w, pc_stitch_tile(&s, d + 2, d)); // world 255 -> Cameron 9
 }
 
-TEST_MAIN(test_messages(); test_stitch(); test_login(); test_frame(); test_view_stream(); test_view_rejects();
-    test_autotick(); test_decide();)
+// The paired Aston/Cameron seam: Aston 251,240 is Cameron 4,22 (offset
+// -247,-218). Taking over, the view may be centred a few tiles off the
+// arrival; clicking past Aston's edge walks to the exit, then on.
+TEST(test_seam)
+{
+	struct pc_stitch s;
+	int d = (int)TDIST, w = d * 2 + 1, wx, wy, nx, ny;
+
+	// the view centred on Cameron 4,26, the player arriving at 4,22: game
+	// tile (x, y) is view tile (x, y - 4)
+	ASSERT_EQ_INT(d + (d - 4) * w, pc_shift_tile(d, d, d, 0, -4));
+	ASSERT_EQ_INT(-1, pc_shift_tile(d, d, 2, 0, -4)); // the view doesn't reach that far
+	ASSERT_EQ_INT(5 + 6 * w, pc_shift_tile(d, 5, 6, 0, 0));
+	ASSERT_EQ_INT(-1, pc_shift_tile(d, w - 1, 0, 1, 0));
+
+	s.dist = d;
+	s.main_ox = 248; // in Aston, 3 tiles west of the exit
+	s.main_oy = 240;
+	s.view_ox = 4; // the view on the mirrored spot of the exit
+	s.view_oy = 22;
+	s.dx = -247;
+	s.dy = -218;
+
+	// a click on Aston 258,245 (past the edge): walk to the exit, then to Cameron 11,27
+	ASSERT_TRUE(pc_click_through(&s, 258, 245, 251, 240, &wx, &wy, &nx, &ny));
+	ASSERT_EQ_INT(251, wx);
+	ASSERT_EQ_INT(240, wy);
+	ASSERT_EQ_INT(11, nx);
+	ASSERT_EQ_INT(27, ny);
+	// a click in Aston itself is a normal walk
+	ASSERT_FALSE(pc_click_through(&s, 254, 245, 251, 240, &wx, &wy, &nx, &ny));
+	ASSERT_FALSE(pc_click_through(&s, 240, 240, 251, 240, &wx, &wy, &nx, &ny));
+	// past the edge but beyond what the view shows
+	s.view_ox = 4 - 60;
+	ASSERT_FALSE(pc_click_through(&s, 258, 245, 251, 240, &wx, &wy, &nx, &ny));
+}
+
+TEST_MAIN(test_messages(); test_stitch(); test_seam(); test_login(); test_frame(); test_view_stream();
+    test_view_rejects(); test_autotick(); test_decide();)
