@@ -24,6 +24,7 @@
 #include "game/game_private.h"
 #include "gui/gui.h"
 #include "client/client.h"
+#include "client/preconnect.h"
 #include "game/model3d.h"
 #include "game/model3d_game.h"
 
@@ -119,7 +120,8 @@ void model3d_mark_dl(struct dl *dl, unsigned int mn, struct map *cmap)
 {
 	int base;
 
-	if (!dl || !cfg.enabled || cmap != map) {
+	// near an exit the drawn map is the stitched copy (preconnect_display_map())
+	if (!dl || !cfg.enabled || (cmap != map && !preconnect_is_display_map(cmap))) {
 		return;
 	}
 	base = ((int)cmap[mn].rc.sprite - 100000) / 1000;
