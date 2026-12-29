@@ -32,7 +32,17 @@ struct pc_msg {
 	char pass[PC_PASS_LEN];
 	int has_exit; // hint: the server said where the exit is (newer servers)
 	uint16_t ex, ey; // hint: the exit in this area
+	int has_seam; // hint: the server sent the seam offset and flags (newer servers)
+	int dx, dy; // hint: next area minus this one (else arrival minus exit)
+	int flags; // hint: PC_HINT_PAIRED
+	int has_arrival; // depart: the server said where the player arrives (newer servers)
+	uint16_t dir; // depart: the player's facing (x, y: the arrival spot)
 };
+
+#define PC_HINT_PAIRED 1 // a paired edge exit: arriving keeps position and facing
+
+// The seam offset of a hint: what the server sent, or arrival minus exit.
+void pc_hint_offset(const struct pc_msg *m, int *dx, int *dy);
 
 // Parse an EXT_SV_AREA payload. Returns 1 if it is a known, complete kind
 // (longer payloads are fine: fields may be added at the end).
@@ -54,6 +64,19 @@ struct pc_stitch {
 
 // The view tile for game map tile (x, y), or -1 if it stays as it is.
 int pc_stitch_tile(const struct pc_stitch *s, int x, int y);
+
+// Taking over: the view is centred on the hint's arrival spot, the player
+// may arrive a few tiles from it (a paired edge exit has a spot per trap).
+// The view tile for game map tile (x, y) when the game's map is centred
+// shift (sx, sy) tiles from the view's centre, or -1 outside the view.
+int pc_shift_tile(int dist, int x, int y, int sx, int sy);
+
+// Clicking into the next area: a move order to world tile (x, y) of this
+// area's map. If that tile lies past the edge where the next area is drawn
+// (the same test as pc_stitch_tile(), in world tiles), the player walks to
+// the exit instead (*wx, *wy) and, once the new area took over, on to the
+// clicked spot there (*nx, *ny). Returns 1 then, else 0.
+int pc_click_through(const struct pc_stitch *s, int x, int y, int ex, int ey, int *wx, int *wy, int *nx, int *ny);
 
 // The 72-byte viewer login: name (40), pass (16), magic | version (4), 12 zero bytes.
 #define PC_LOGIN_LEN 72

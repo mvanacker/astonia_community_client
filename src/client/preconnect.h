@@ -44,6 +44,16 @@ struct map *preconnect_display_map(void);
 // as a texture prefetch)
 int preconnect_is_display_map(const struct map *cmap);
 
+// cmd_move(): a walk to world tile (*x, *y). If that tile is in the next
+// area drawn past the edge, the walk goes to the exit instead (*x, *y
+// changed, returns 1) and on to the clicked spot once the new area took
+// over (preconnect_logindone()). Any other walk forgets such a click.
+int preconnect_move(int *x, int *y);
+
+// another command than a walk (attack, use, ...): forget a click into the
+// next area
+void preconnect_click_cancel(void);
+
 // the game connection is closed (logout, kicked, quit): drop the view
 void preconnect_close(void);
 

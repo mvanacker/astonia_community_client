@@ -192,7 +192,20 @@ void model3d_draw_dl(struct dl *dl)
 		}
 	}
 	if (cn >= 0 && cn < MAXCHARS) {
-		uint64_t dt = now - facing_time[cn];
+		static int self_cn;
+		uint64_t dt;
+
+		// our own character got a new number (another area took over): it
+		// keeps the facing it had, instead of a first-sight snap
+		if (mn == (int)mapmn(MAPDX / 2, MAPDY / 2)) {
+			if (self_cn > 0 && self_cn < MAXCHARS && self_cn != cn && facing_time[self_cn] &&
+			    now - facing_time[self_cn] <= 1000) {
+				facing[cn] = facing[self_cn];
+				facing_time[cn] = facing_time[self_cn];
+			}
+			self_cn = cn;
+		}
+		dt = now - facing_time[cn];
 
 		if (!facing_time[cn] || dt > 1000) {
 			facing[cn] = target; // first sight, or not drawn for a while: no turn
