@@ -1348,7 +1348,7 @@ void display_game_map(struct map *cmap)
 	show_bubbles();
 	dg_time += SDL_GetTicks() - start;
 
-	if (cmap == map) { // avoid acting on prefetch
+	if (cmap == map || preconnect_is_display_map(cmap)) { // avoid acting on prefetch
 		// selection on ground
 		if (mapsel != MAXMN || context_getnm() != MAXMN) {
 			size_t mn;

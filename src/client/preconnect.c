@@ -377,3 +377,8 @@ struct map *preconnect_display_map(void)
 	}
 	return copied ? stitch_map : map;
 }
+
+int preconnect_is_display_map(const struct map *cmap)
+{
+	return cmap == stitch_map;
+}
