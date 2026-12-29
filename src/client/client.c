@@ -25,6 +25,7 @@
 #include "modder/modder.h"
 #include "protocol.h"
 #include "client/areachange.h"
+#include "client/preconnect.h"
 
 #define CLIENT_PROTOCOL_VERSION 4
 
@@ -129,7 +130,7 @@ DLL_EXPORT void client_send(void *buf, size_t len)
 	if (len > MAX_OUTBUF - outused) {
 		return;
 	}
-	if (areachange_blocks_input(&area_change)) {
+	if (areachange_blocks_input(&area_change) || preconnect_taking_over()) {
 		return; // area change: the player can't see the map this command is about
 	}
 
@@ -210,6 +211,7 @@ void bzero_client(int part)
 
 int close_client(void)
 {
+	preconnect_close();
 	if (sock) {
 		astonia_net_close(sock);
 		sock = NULL;

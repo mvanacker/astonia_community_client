@@ -1,0 +1,323 @@
+/*
+ * Area pre-connect: the view connection and the hooks (see preconnect.h).
+ */
+#include <string.h>
+#include <zlib.h>
+#include <SDL3/SDL.h>
+
+#include "astonia.h"
+#include "astonia_net.h"
+#include "client/client.h"
+#include "client/client_private.h"
+#include "client/protocol.h"
+#include "client/ext.h"
+#include "client/preconnect.h"
+#include "client/preconnect_view.h"
+#include "game/game.h"
+
+#define PCS_NONE       0
+#define PCS_CONNECTING 1 // socket opened, login not sent yet
+#define PCS_OPEN       2 // login sent: the view streams (or is refused)
+#define PCS_TAKEOVER   3 // shown in place of the game until the new area's first tick
+
+#define PC_INBUF          (65536 * 4)
+#define PC_CONNECT_MS     5000 // give up connecting
+#define PC_KEEPALIVE_MS   1000 // the server closes a silent view
+#define PC_PREFETCH_TICKS 12 // load the view's textures every half second
+#define PC_TAKEOVER_MS    5000 // the new area never answered: stop copying the view
+
+static struct map view_map[(DISTMAX * 2 + 1) * (DISTMAX * 2 + 1)];
+static struct player view_names[MAXCHARS];
+static union ceffect view_ceffect[MAXEF];
+static unsigned char view_ueffect[MAXEF];
+static unsigned char view_inbuf[PC_INBUF];
+static unsigned char view_tick[65536];
+
+static struct {
+	int phase;
+	astonia_sock *sock;
+	struct pc_msg hint;
+	struct pc_view view;
+	size_t inused;
+	z_stream zs;
+	int zsinit;
+	uint64_t started, last_tick, last_keepalive, takeover_start;
+	int departed;
+	uint32_t depart_id;
+	tick_t depart_tick;
+	int prefetched, copied; // view ticks at the last prefetch and copy
+	struct map self; // our own character, as it stood when SV_SERVER came
+	struct player self_name;
+} pc;
+
+static void view_close(void)
+{
+	if (pc.sock) {
+		astonia_net_close(pc.sock);
+		pc.sock = NULL;
+	}
+	if (pc.zsinit) {
+		inflateEnd(&pc.zs);
+		pc.zsinit = 0;
+	}
+	pc.phase = PCS_NONE;
+	pc.inused = 0;
+	memset(&pc.view, 0, sizeof(pc.view));
+}
+
+static void view_open(const struct pc_msg *m)
+{
+	view_close();
+	if (!target_server) {
+		return;
+	}
+
+	memset(view_map, 0, sizeof(view_map));
+	memset(view_names, 0, sizeof(view_names));
+	memset(view_ceffect, 0, sizeof(view_ceffect));
+	memset(view_ueffect, 0, sizeof(view_ueffect));
+	pc.view.dist = DISTMAX; // the server sends views at full distance
+	pc.view.map = view_map;
+	pc.view.names = view_names;
+	pc.view.ceffect = view_ceffect;
+	pc.view.ueffect = view_ueffect;
+	pc.prefetched = pc.copied = 0;
+	pc.hint = *m;
+
+	// same host as the game connection, like SV_SERVER (see sv_server())
+	pc.sock = astonia_net_connect(target_server, m->port, 0);
+	if (!pc.sock) {
+		return;
+	}
+	pc.phase = PCS_CONNECTING;
+	pc.started = SDL_GetTicks();
+}
+
+void preconnect_ext(const unsigned char *data, size_t len)
+{
+	struct pc_msg m;
+
+	if (!pc_parse_msg(data, len, &m)) {
+		return;
+	}
+	switch (m.kind) {
+	case PC_KIND_HINT:
+		if (pc.phase == PCS_TAKEOVER || (pc.phase != PCS_NONE && pc.hint.id == m.id)) {
+			return;
+		}
+		view_open(&m);
+		break;
+	case PC_KIND_CANCEL:
+		if (pc.phase != PCS_TAKEOVER && m.id == pc.hint.id) {
+			view_close();
+			pc.hint.id = 0;
+		}
+		break;
+	case PC_KIND_DEPART:
+		pc.departed = 1;
+		pc.depart_id = m.id;
+		pc.depart_tick = tick;
+		break;
+	}
+}
+
+// the view into the game's map, names and effects, with us on the arrival spot
+static void copy_view(void)
+{
+	map_index_t c = mapmn(MAPDX / 2, MAPDY / 2);
+	unsigned int cn = pc.self.cn;
+	struct map *t;
+
+	memcpy(map, view_map, sizeof(struct map) * MAPDX * MAPDY);
+	memcpy(player, view_names, sizeof(view_names));
+	memcpy(ceffect, view_ceffect, sizeof(view_ceffect));
+	memcpy(ueffect, view_ueffect, sizeof(view_ueffect));
+	originx = pc.view.originx;
+	originy = pc.view.originy;
+
+	t = map + c;
+	t->csprite = pc.self.csprite;
+	t->cn = cn;
+	t->cflags = pc.self.cflags;
+	t->dir = pc.self.dir;
+	t->health = pc.self.health;
+	t->mana = pc.self.mana;
+	t->shield = pc.self.shield;
+	t->action = t->duration = t->step = 0; // standing, as the real login will show us
+	if (cn >= 1 && cn < MAXCHARS) {
+		player[cn] = pc.self_name;
+	}
+	pc.copied = pc.view.ticks;
+}
+
+int preconnect_server(uint16_t port)
+{
+	struct pc_decide d;
+	map_index_t c;
+	int r;
+
+	memset(&d, 0, sizeof(d));
+	d.open = pc.phase == PCS_OPEN;
+	d.accepted = pc.view.accepted;
+	d.ticks = pc.view.ticks;
+	d.last_tick = pc.last_tick;
+	d.view_dist = pc.view.dist;
+	d.main_dist = DIST;
+	d.hint_id = pc.hint.id;
+	d.hint_port = pc.hint.port;
+	d.departed = pc.departed && pc.depart_tick == tick;
+	d.depart_id = pc.depart_id;
+	d.server_port = port;
+	pc.departed = 0;
+
+	r = pc_decide(&d, SDL_GetTicks());
+	if (r != PC_TAKE) {
+		if (pc.phase != PCS_NONE) {
+			note("pre-connect: changing areas the old way (%d)", r);
+		}
+		view_close();
+		return 0;
+	}
+
+	c = mapmn(MAPDX / 2, MAPDY / 2);
+	pc.self = map[c];
+	if (pc.self.cn >= 1 && pc.self.cn < MAXCHARS) {
+		pc.self_name = player[pc.self.cn];
+	}
+	pc.phase = PCS_TAKEOVER;
+	pc.takeover_start = SDL_GetTicks();
+	copy_view();
+	return 1;
+}
+
+void preconnect_logindone(void)
+{
+	if (pc.phase == PCS_TAKEOVER) {
+		note("pre-connect: the new area took over after %d ms", (int)(SDL_GetTicks() - pc.takeover_start));
+		view_close();
+		pc.hint.id = 0;
+	}
+}
+
+int preconnect_taking_over(void)
+{
+	return pc.phase == PCS_TAKEOVER;
+}
+
+void preconnect_close(void)
+{
+	view_close();
+	pc.hint.id = 0;
+	pc.departed = 0;
+}
+
+// read what arrived on the view connection and parse whole ticks; 0 if it closed
+static int view_read(uint64_t now)
+{
+	size_t size, head, blen;
+	int compressed, n;
+	unsigned char *body;
+
+	while (astonia_net_poll(pc.sock, 1, 0) > 0) {
+		if (pc.inused == PC_INBUF) {
+			return 0;
+		}
+		n = (int)astonia_net_recv(pc.sock, view_inbuf + pc.inused, PC_INBUF - pc.inused);
+		if (n == 0) {
+			return 0;
+		}
+		if (n < 0) {
+			break;
+		}
+		pc.inused += (size_t)n;
+	}
+
+	while ((size = pc_frame(view_inbuf, pc.inused, &head, &compressed))) {
+		body = view_inbuf + head;
+		blen = size - head;
+		if (compressed) {
+			pc.zs.next_in = body;
+			pc.zs.avail_in = (unsigned int)blen;
+			pc.zs.next_out = view_tick;
+			pc.zs.avail_out = sizeof(view_tick);
+			if (inflate(&pc.zs, Z_SYNC_FLUSH) != Z_OK || pc.zs.avail_in) {
+				return 0;
+			}
+			body = view_tick;
+			blen = sizeof(view_tick) - pc.zs.avail_out;
+		}
+		pc_view_autotick(&pc.view);
+		if (pc_view_process(&pc.view, body, blen) < 0) {
+			note("pre-connect: unexpected data on the view, closing it");
+			return 0;
+		}
+		memmove(view_inbuf, view_inbuf + size, pc.inused - size);
+		pc.inused -= size;
+		pc.last_tick = now;
+		if (pc.phase == PCS_TAKEOVER) {
+			tick++; // keep the animations going while no game ticks come
+		}
+	}
+	return !pc.view.exited;
+}
+
+void preconnect_frame(void)
+{
+	uint64_t now = SDL_GetTicks();
+	unsigned char buf[PC_LOGIN_LEN];
+	int n;
+
+	if (pc.phase == PCS_NONE) {
+		return;
+	}
+
+	if (pc.phase == PCS_TAKEOVER && (now - pc.takeover_start > PC_TAKEOVER_MS || kicked_out || sockstate < 0)) {
+		view_close();
+		return;
+	}
+
+	if (pc.phase == PCS_CONNECTING) {
+		n = astonia_net_poll(pc.sock, 2, 0);
+		if (n < 0 || now - pc.started > PC_CONNECT_MS) {
+			view_close();
+			return;
+		}
+		if (!(n & 2)) {
+			return;
+		}
+		if (inflateInit(&pc.zs)) {
+			view_close();
+			return;
+		}
+		pc.zsinit = 1;
+		pc_login(buf, username, pc.hint.pass, EXT_PROTOCOL);
+		if (astonia_net_send(pc.sock, buf, PC_LOGIN_LEN) != PC_LOGIN_LEN) {
+			view_close();
+			return;
+		}
+		pc.phase = PCS_OPEN;
+		pc.last_keepalive = now;
+	}
+
+	if (!view_read(now)) {
+		view_close(); // refused, closed, or broken: area changes go the old way
+		return;
+	}
+
+	if (now - pc.last_keepalive >= PC_KEEPALIVE_MS) {
+		buf[0] = CL_TICKER;
+		store_u32(buf + 1, tick);
+		(void)astonia_net_send(pc.sock, buf, 5);
+		pc.last_keepalive = now;
+	}
+
+	if (pc.phase == PCS_OPEN && pc.view.accepted && pc.view.ticks &&
+	    (!pc.prefetched || pc.view.ticks - pc.prefetched >= PC_PREFETCH_TICKS)) {
+		prefetch_game_map(view_map, tick); // the textures are ready when we step through
+		pc.prefetched = pc.view.ticks;
+	}
+
+	if (pc.phase == PCS_TAKEOVER && pc.view.ticks != pc.copied) {
+		copy_view();
+	}
+}
