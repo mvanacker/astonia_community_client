@@ -18,6 +18,7 @@
 #include "sdl/sdl.h"
 #include "modder/modder.h"
 #include "client/areachange.h"
+#include "client/preconnect.h"
 
 // Forward declarations for functions used by gui_insert
 void cmd_add_text(const char *buf, int typ);
@@ -413,6 +414,8 @@ int main_loop(void)
 			}
 		}
 
+		preconnect_frame(); // the view of the next area (client/preconnect.h)
+
 		if (sockstate == 4) {
 			timediff = (int64_t)((unsigned int)nextframe - SDL_GetTicks());
 		} else {
@@ -432,7 +435,9 @@ int main_loop(void)
 				display();
 				amod_frame();
 				display_mouseover();
-				minimap_update();
+				if (!preconnect_taking_over()) { // the view is not this area: keep it out of its minimap
+					minimap_update();
+				}
 				areachange_frame();
 			}
 

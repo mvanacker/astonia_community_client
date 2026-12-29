@@ -20,6 +20,7 @@
 #include "protocol.h"
 #include "client/ext.h"
 #include "client/areachange.h"
+#include "client/preconnect.h"
 #include "sdl/sdl.h"
 #include "sdl/sdl_private.h"
 
@@ -910,7 +911,11 @@ static void sv_server(unsigned char *buf)
 {
 	change_area = 1;
 	if (sockstate == 4) { // in the game (not a redirect at login): keep the old picture up
-		areachange_begin(&area_change, SDL_GetTicks());
+		if (!preconnect_server(load_u16(buf + 5))) { // unless a view of the new area can stand in
+			areachange_begin(&area_change, SDL_GetTicks());
+		}
+	} else {
+		preconnect_close();
 	}
 	// TODO: The following line is needed if the area servers are not all on the same IP
 	// address. BUT the vanilla server has a wrong IP hardcoded and this breaks the clients
@@ -926,6 +931,7 @@ static void sv_logindone(void)
 	login_done = 1;
 	bzero_client(1);
 	areachange_logindone(&area_change);
+	preconnect_logindone();
 }
 
 static void sv_special(unsigned char *buf)

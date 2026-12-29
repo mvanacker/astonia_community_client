@@ -1517,6 +1517,16 @@ void display_game(void)
 	display_otext();
 }
 
+// Astonia 4 pre-connect (client/preconnect.c): load the textures of the
+// view of the next area ahead of time, like prefetch_game() does for map2
+void prefetch_game_map(struct map *cmap, tick_t attick)
+{
+	set_map_values(cmap, attick);
+	set_mapadd(-cmap[mapmn(MAPDX / 2, MAPDY / 2)].xadd, -cmap[mapmn(MAPDX / 2, MAPDY / 2)].yadd);
+	display_game_map(cmap);
+	dl_prefetch();
+}
+
 void prefetch_game(tick_t attick)
 {
 	set_map_values(map2, attick);
