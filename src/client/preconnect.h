@@ -37,6 +37,10 @@ void preconnect_frame(void);
 // old freeze) and the minimap is not fed (the view is not this area yet)
 int preconnect_taking_over(void);
 
+// the map to draw this frame: the game's map, or a copy of it with the
+// next area drawn past this area's edge while a view near an exit is open
+struct map *preconnect_display_map(void);
+
 // the game connection is closed (logout, kicked, quit): drop the view
 void preconnect_close(void);
 

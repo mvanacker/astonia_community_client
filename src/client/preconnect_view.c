@@ -32,6 +32,11 @@ int pc_parse_msg(const unsigned char *data, size_t len, struct pc_msg *m)
 		m->x = load_u16(data + 15);
 		m->y = load_u16(data + 17);
 		memcpy(m->pass, data + 19, PC_PASS_LEN);
+		if (len >= 19 + PC_PASS_LEN + 4) {
+			m->ex = load_u16(data + 19 + PC_PASS_LEN);
+			m->ey = load_u16(data + 21 + PC_PASS_LEN);
+			m->has_exit = 1;
+		}
 		return m->port != 0;
 	case PC_KIND_CANCEL:
 	case PC_KIND_DEPART:
@@ -490,4 +495,21 @@ int pc_decide(const struct pc_decide *d, uint64_t now)
 		return PC_OTHER_LAYOUT;
 	}
 	return PC_TAKE;
+}
+
+int pc_stitch_tile(const struct pc_stitch *s, int x, int y)
+{
+	int w = s->dist * 2 + 1, wx, wy, vx, vy;
+
+	wx = s->main_ox - s->dist + x;
+	wy = s->main_oy - s->dist + y;
+	if (wx >= 1 && wx <= PC_AREA_SIZE - 2 && wy >= 1 && wy <= PC_AREA_SIZE - 2) {
+		return -1; // inside this area: its own tiles, even dark ones
+	}
+	vx = wx + s->dx - (s->view_ox - s->dist);
+	vy = wy + s->dy - (s->view_oy - s->dist);
+	if (vx < 0 || vx >= w || vy < 0 || vy >= w) {
+		return -1;
+	}
+	return vx + vy * w;
 }

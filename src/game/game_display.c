@@ -17,6 +17,7 @@
 #include "gui/gui.h"
 #include "client/client.h"
 #include "client/intent.h"
+#include "client/preconnect.h"
 #include "game/model3d_game.h"
 
 static int trans_x(int frx, int fry, int tox, int toy, int step, uint32_t start)
@@ -1512,7 +1513,7 @@ void display_game(void)
 {
 	display_game_spells();
 	display_game_spells2();
-	display_game_map(map);
+	display_game_map(preconnect_display_map()); // the next area past the edge, near an exit
 	intent_display();
 	display_game_names();
 	display_pents();
