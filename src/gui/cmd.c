@@ -19,6 +19,7 @@
 #include "client/client.h"
 #include "game/game.h"
 #include "modder/modder.h"
+#include "game/model3d_game.h"
 
 #define MAXCMDLINE 199
 #define MAXHIST    20
@@ -75,6 +76,10 @@ static void cmd_version(void)
 
 static int client_cmd(char *buf)
 {
+	if (!strncmp(buf, "#model", 6) && (buf[6] == 0 || buf[6] == ' ')) {
+		return model3d_command(buf + 6);
+	}
+
 	if (!strncmp(buf, "#ps ", 3)) {
 		playersprite_override = atoi(&buf[3]);
 		return 1;

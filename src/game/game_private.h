@@ -143,6 +143,8 @@ void render_draw_potion(int x, int y, int ticker, int strength, int front);
 void render_draw_rain(int x, int y, int ticker, int strength, int front);
 void render_draw_curve(int cx, int cy, int nr, int size, int col);
 void render_display_strike(int fx, int fy, int tx, int ty);
+struct m3d_vert2d;
+void render_model_tris(const struct m3d_vert2d *v, int n, const float *bbox, int scrx, int scry, int supersample);
 void render_display_pulseback(int fx, int fy, int tx, int ty);
 
 // Game module internal declarations - shared between game_*.c files

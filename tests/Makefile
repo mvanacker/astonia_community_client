@@ -69,9 +69,10 @@ TEST_ITEMIMPACT = $(BIN_DIR)/test_itemimpact
 
 TEST_AREACHANGE = $(BIN_DIR)/test_areachange
 
+TEST_MODEL3D = $(BIN_DIR)/test_model3d
 TEST_PRECONNECT = $(BIN_DIR)/test_preconnect
 
-all: $(TEST_SERIALIZED) $(TEST_CONCURRENT) $(TEST_HASH_DIAG) $(TEST_RENDER_PRIMS) $(TEST_SPRITE_CONFIG) $(TEST_WASD) $(TEST_ACTIONBAR) $(TEST_INTENT) $(TEST_HITCHANCE) $(TEST_ITEMIMPACT) $(TEST_AREACHANGE) $(TEST_PRECONNECT)
+all: $(TEST_SERIALIZED) $(TEST_CONCURRENT) $(TEST_HASH_DIAG) $(TEST_RENDER_PRIMS) $(TEST_SPRITE_CONFIG) $(TEST_WASD) $(TEST_ACTIONBAR) $(TEST_INTENT) $(TEST_HITCHANCE) $(TEST_ITEMIMPACT) $(TEST_AREACHANGE) $(TEST_MODEL3D) $(TEST_PRECONNECT)
 test: run
 
 $(TEST_SERIALIZED): test_texture_cache.c $(ALL_SRCS)
@@ -145,6 +146,13 @@ $(TEST_AREACHANGE): test_areachange.c ../src/client/areachange.c
 test_areachange: $(TEST_AREACHANGE)
 	cd .. && ./bin/test_areachange
 
+# 3D model core: format, skinning, projection, facing (no SDL)
+$(TEST_MODEL3D): test_model3d.c ../src/game/model3d.c
+	@mkdir -p $(BIN_DIR)
+	$(CC) -O2 -g -Wall -Wextra -Wpedantic -I../src $^ -o $@ -lm
+
+test_model3d: $(TEST_MODEL3D)
+	cd .. && ./bin/test_model3d
 # Area pre-connect: messages, view stream, take-over decision (no SDL)
 $(TEST_PRECONNECT): test_preconnect.c ../src/client/preconnect_view.c
 	@mkdir -p $(BIN_DIR)
@@ -194,7 +202,7 @@ test_sprite_config: $(TEST_SPRITE_CONFIG)
 	cd .. && ./bin/test_sprite_config
 
 # Run all tests in sequence
-run: test_serialized test_concurrent test_hash_diag test_render_prims test_sprite_config test_wasd test_actionbar test_intent test_hitchance test_itemimpact test_areachange test_preconnect
+run: test_serialized test_concurrent test_hash_diag test_render_prims test_sprite_config test_wasd test_actionbar test_intent test_hitchance test_itemimpact test_areachange test_model3d test_preconnect
 	@echo ""
 	@echo "==============================================="
 	@echo "All tests passed!"

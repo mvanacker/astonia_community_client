@@ -334,6 +334,15 @@ void render_shaded_rect(int sx, int sy, int ex, int ey, unsigned short color, un
  * Renders a 1-pixel wide line with clipping support.
  *
  */
+/**
+ * Draw a 3D model's triangle list (src/game/model3d.c) with its ground point at
+ * scrx, scry, clipped to the current clip rectangle.
+ */
+void render_model_tris(const struct m3d_vert2d *v, int n, const float *bbox, int scrx, int scry, int supersample)
+{
+	sdl_model_draw(v, n, bbox, scrx, scry, supersample, clipsx, clipsy, clipex, clipey, x_offset, y_offset);
+}
+
 DLL_EXPORT void render_line(int fx, int fy, int tx, int ty, unsigned short col)
 {
 	sdl_line(fx, fy, tx, ty, col, clipsx, clipsy, clipex, clipey, x_offset, y_offset);

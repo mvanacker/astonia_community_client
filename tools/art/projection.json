@@ -1,0 +1,43 @@
+{
+  "source": "res/gx1.zip, measured by tools/art/measure_projection.py",
+  "camera": {
+    "type": "orthographic",
+    "elevation_deg": 30.0,
+    "azimuth_note": "map axes run along screen diagonals: the camera looks along a world diagonal of the tile grid",
+    "px_per_unit_1x": 28.2843,
+    "unit": "one tile edge"
+  },
+  "sprite": {
+    "canvas_px_1x": [
+      120,
+      240
+    ],
+    "anchor_px_1x": [
+      60,
+      120
+    ],
+    "anchor_note": "the client draws the PNG centre on the tile centre (sdl_image.c: xoff = -w/2 + crop)",
+    "figure_top_px_1x": 75.0,
+    "figure_bottom_px_1x": 122.0,
+    "foot_x_px_1x": 59.48,
+    "figure_height_units": 1.837
+  },
+  "light": {
+    "left_right_contrast": 0.104,
+    "top_bottom_contrast": 0.225,
+    "screen_angle_deg": 114.8,
+    "note": "positive left_right = left half brighter; positive top_bottom = top half brighter"
+  },
+  "tiles": {
+    "tile_png_width": 40.0,
+    "tile_png_height": 19.0,
+    "tile_step_px": [
+      20,
+      10
+    ],
+    "diamond_px": [
+      40,
+      20
+    ]
+  }
+}

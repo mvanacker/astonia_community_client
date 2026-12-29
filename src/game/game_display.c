@@ -17,6 +17,7 @@
 #include "gui/gui.h"
 #include "client/client.h"
 #include "client/intent.h"
+#include "game/model3d_game.h"
 
 static int trans_x(int frx, int fry, int tox, int toy, int step, uint32_t start)
 {
@@ -1338,6 +1339,7 @@ void display_game_map(struct map *cmap)
 					dl->renderfx.sat = min(20, dl->renderfx.sat + 10);
 				}
 			}
+			model3d_mark_dl(dl, (unsigned int)mn, cmap);
 
 			csprite_cnt++;
 		}

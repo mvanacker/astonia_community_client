@@ -97,6 +97,11 @@ int sdlt_xres(int cache_index);
 int sdlt_yres(int cache_index);
 void sdl_blit(
     int cache_index, int sx, int sy, int clipsx, int clipsy, int clipex, int clipey, int x_offset, int y_offset);
+// 3D model triangles (sdl_model.c)
+struct m3d_vert2d;
+void sdl_model_draw(const struct m3d_vert2d *v, int n, const float *bbox, int ox, int oy, int supersample, int clipsx,
+    int clipsy, int clipex, int clipey, int x_offset, int y_offset);
+void sdl_model_shutdown(void);
 int sdl_drawtext(int sx, int sy, unsigned short int color, int flags, const char *text, struct renderfont *font,
     int clipsx, int clipsy, int clipex, int clipey, int x_offset, int y_offset);
 // Basic drawing primitives
