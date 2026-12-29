@@ -86,7 +86,7 @@ bin/moac:	verify-sdl3-mixer $(OBJS) $(ASTONIA_NET_LIB)
 		cp $(ASTONIA_NET_LIB) bin/
 		$(CC) $(LDFLAGS) -o bin/moac $(OBJS) $(LIBS) -Lbin -lastonia_net
 
-$(ASTONIA_NET_LIB):
+$(ASTONIA_NET_LIB): $(wildcard $(ASTONIA_NET_DIR)/src/*.rs) $(ASTONIA_NET_DIR)/Cargo.toml
 		rustup target add $(ASTONIA_NET_TGT)
 		cd $(ASTONIA_NET_DIR) && RUSTFLAGS="$(RUST_CPU_FLAGS)" cargo build --release --target $(ASTONIA_NET_TGT)
 
