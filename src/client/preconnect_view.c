@@ -194,6 +194,9 @@ static size_t map10(struct pc_view *v, const unsigned char *buf, size_t size, in
 		NEED(6);
 		t->csprite = load_u32(buf + p);
 		t->cn = load_u16(buf + p + 4);
+		if (t->cn >= MAXCHARS) {
+			t->cn = 0; // player[] is read with it everywhere
+		}
 		p += 6;
 	}
 	if (buf[0] & 2) {

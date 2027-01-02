@@ -272,6 +272,9 @@ jobs:
       - name: Build
         run: make linux
 
+      - name: Build the sample mod
+        run: make amod
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -346,6 +349,9 @@ jobs:
 
       - name: Build
         run: make CC=clang windows
+
+      - name: Build the sample mod
+        run: make CC=clang amod
 
       - name: Copy DLL to bin
         run: cp astonia_net/target/x86_64-pc-windows-gnullvm/release/astonia_net.dll bin/

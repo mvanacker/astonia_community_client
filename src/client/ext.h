@@ -24,6 +24,7 @@
 // client -> server sub-codes
 #define EXT_CL_HITCHANCE  1
 #define EXT_CL_ITEMIMPACT 2
+#define EXT_CL_CHARS      21 // u16: how many character numbers we have room for
 
 // Length of the SV_EXT message at buf (with its 4-byte header).
 size_t ext_len(const unsigned char *buf);

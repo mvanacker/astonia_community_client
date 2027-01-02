@@ -40,7 +40,7 @@
 #define MAX_INVENTORYSIZE (V3_INVENTORYSIZE)
 #define MAX_CONTAINERSIZE (V35_CONTAINERSIZE)
 
-#define MAXCHARS 2048
+#define MAXCHARS 4096
 #define MAXEF    64
 
 #define RENDER_ALIGN_OFFSET 0 // this has to be zero, so bzero on the structures default this
