@@ -4,7 +4,7 @@
 #include "./dll.h"
 #include <time.h>
 
-#define MAXCHARS 2048
+#define MAXCHARS 4096 // character numbers a server may use; it is told at login (EXT_CL_CHARS). Same in amod_structs.h
 
 #define MAXQUEST 100
 

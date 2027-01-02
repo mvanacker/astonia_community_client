@@ -101,6 +101,9 @@ static size_t sv_map10(unsigned char *buf, int *last, struct map *cmap)
 		cmap[c].csprite = load_u32(buf + p);
 		p += 4;
 		cmap[c].cn = load_u16(buf + p);
+		if (cmap[c].cn >= MAXCHARS) {
+			cmap[c].cn = 0; // player[] is read with it everywhere
+		}
 		p += 2;
 	}
 	if (buf[0] & 2) {
@@ -928,10 +931,16 @@ static void sv_server(unsigned char *buf)
 
 static void sv_logindone(void)
 {
+	unsigned char chars[2];
+
 	login_done = 1;
 	bzero_client(1);
 	areachange_logindone(&area_change);
 	preconnect_logindone();
+
+	// without it a server with more characters than 2048 gives some no number
+	store_u16(chars, MAXCHARS);
+	ext_send(EXT_CL_CHARS, chars, sizeof(chars));
 }
 
 static void sv_special(unsigned char *buf)
